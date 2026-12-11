@@ -194,8 +194,11 @@ src/
   markdown.js  frontmatter 与 Markdown 渲染
   store.js     保存路径、同名去重、同 URL 更新
   knowledge.js knowledge_doc_link 桥接
+  json.js      工具输出的无损 JSON 清洗
 test/          节点原生测试 + HTML fixture
 ```
+
+> 开发提示：DSH 会热重载 profile 的 `cordis.patch.yml`，但 ESM 模块缓存不会失效；改完插件源码后需要重启 DSH 才会加载新代码。安装/升级同理。
 
 设计取舍见 [docs/设计说明.md](docs/设计说明.md)。
 
