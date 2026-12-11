@@ -32,6 +32,18 @@ test('resolveBaseDir 优先用 fs 服务的 cwd', () => {
   assert.equal(resolveBaseDir({}), process.cwd())
 })
 
+test('resolveBaseDir 在未 inject fs 的宿主里不抛错', () => {
+  const ctx = {
+    get() {
+      throw new Error('cannot get property "fs" without inject')
+    },
+    get fs() {
+      throw new Error('cannot get property "fs" without inject')
+    },
+  }
+  assert.equal(resolveBaseDir(ctx), process.cwd())
+})
+
 test('baseDirFor 优先用会话 cwd，回退到插件 base', () => {
   const ctx = { get: name => (name === 'fs' ? { config: { cwd: 'C:\\base' } } : undefined) }
   const runtime = createRuntime(ctx, {})

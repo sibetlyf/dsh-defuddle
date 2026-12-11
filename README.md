@@ -178,7 +178,8 @@ defuddle_save
 
 ```powershell
 npm install
-npm test                 # 56 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
+npm run build            # src → dist/host.js（已随仓库提交，改源码后需要重新构建）
+npm test                 # 57 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
 node scripts/smoke.mjs https://stephango.com/saw https://en.wikipedia.org/wiki/Markdown
 ```
 
@@ -195,10 +196,13 @@ src/
   store.js     保存路径、同名去重、同 URL 更新
   knowledge.js knowledge_doc_link 桥接
   json.js      工具输出的无损 JSON 清洗
+dist/host.js   构建产物，DSH 实际加载的入口
 test/          节点原生测试 + HTML fixture
 ```
 
-> 开发提示：DSH 会热重载 profile 的 `cordis.patch.yml`，但 ESM 模块缓存不会失效；改完插件源码后需要重启 DSH 才会加载新代码。安装/升级同理。
+> 为什么有 `dist/`：DSH 的 ESM 模块缓存按文件 URL 生效，改源码后热重载仍可能拿到旧模块。把 host 端打成单文件后，重新构建就是一个新的模块图，重启或热重载都能拿到新代码。`npm run build` 用 esbuild，依赖保持 external。
+>
+> 开发提示：DSH 会热重载 profile 的 `cordis.patch.yml`，但不会让已加载的 ESM 模块失效；改完插件源码并 `npm run build` 后，需要重启 DSH 才会加载新代码。
 
 设计取舍见 [docs/设计说明.md](docs/设计说明.md)。
 

@@ -6,8 +6,8 @@ import { VERSION } from './version.js'
 
 export const name = 'dsh-defuddle'
 
-/** 工具注册依赖 tools 服务；knowledge 与 fs 都按「在就用」处理，缺了不影响主流程。 */
-export const inject = ['tools']
+/** 工具注册依赖 tools 与 fs；knowledge 按「在就用」处理，缺了不影响主流程。 */
+export const inject = ['tools', 'fs']
 
 export function apply(ctx, config = {}) {
   const runtime = createRuntime(ctx, config)

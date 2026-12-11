@@ -57,7 +57,20 @@ export function normalizeConfig(config = {}) {
 
 /** DSH 的 fs 服务把「相对路径」解释成会话工作目录；取不到就退回进程 cwd。 */
 export function resolveBaseDir(ctx) {
-  const fs = ctx?.get?.('fs') ?? ctx?.fs
+  // cordis 里访问未 inject 的服务会直接抛错；这里做兜底，测试上下文/精简宿主也能跑
+  let fs
+  try {
+    fs = typeof ctx?.get === 'function' ? ctx.get('fs') : undefined
+  } catch {
+    fs = undefined
+  }
+  if (!fs) {
+    try {
+      fs = ctx?.fs
+    } catch {
+      fs = undefined
+    }
+  }
   const cwd = fs?.config?.cwd
   return typeof cwd === 'string' && cwd.trim() ? cwd : process.cwd()
 }

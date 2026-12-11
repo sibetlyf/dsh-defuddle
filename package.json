@@ -1,11 +1,11 @@
 {
   "name": "dsh-defuddle",
-  "version": "0.1.0",
-  "description": "DeepSeek Harness plugin: turn a URL into structured page data and clean Markdown, then save it to a file or a dsh-knowledge note.",
+  "version": "0.1.1",
+  "description": "DeepSeek Harness plugin: URL to structured page data and clean Markdown, saved to a file and linked into dsh-knowledge.",
   "type": "module",
-  "main": "src/host.js",
+  "main": "dist/host.js",
   "exports": {
-    ".": "./src/host.js",
+    ".": "./dist/host.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -19,9 +19,19 @@
     "dsh": ">=0.2.1-alpha.1 <0.3.0"
   },
   "scripts": {
+    "build": "node scripts/build.mjs",
     "test": "node --test test",
     "smoke": "node scripts/smoke.mjs"
   },
+  "files": [
+    "src",
+    "dist",
+    "scripts",
+    "docs",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -42,5 +52,8 @@
     "iconv-lite": "^0.7.0",
     "linkedom": "^0.18.15",
     "turndown": "^7.2.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
   }
 }
