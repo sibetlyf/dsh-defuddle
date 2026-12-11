@@ -55,7 +55,7 @@ test('defuddle_save 落盘并自动登记知识库', async () => {
     const { registered, tools } = setup()
     const tool = registered.get('defuddle_save')
     const exec = fakeExec({ cwd: dir })
-    const value = await tool.execute({ url: ARTICLE, tags: ['web'] }, exec)
+    const value = await tool.execute({ url: ARTICLE, tags: ['web'], saveHtml: true }, exec)
 
     assert.equal(value.knowledge.status, 'linked')
     assert.equal(value.knowledge.entryId, 'entry-1')
@@ -80,6 +80,19 @@ test('defuddle_save 落盘并自动登记知识库', async () => {
     assert.equal(tools.calls[1].arguments.tool, 'knowledge_artifact_archive')
     assert.equal(tools.calls[1].arguments.arguments.path, value.htmlFile.path)
     assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('默认不保存 HTML', async () => {
+  const { dir, cleanup } = await tempDir()
+  try {
+    const { registered, tools } = setup()
+    const value = await registered.get('defuddle_save').execute({ url: ARTICLE }, fakeExec({ cwd: dir }))
+    assert.equal(value.htmlFile, undefined)
+    assert.doesNotMatch(value.receipt, /HTML 原文/)
+    assert.equal(tools.calls.length, 1)
   } finally {
     await cleanup()
   }

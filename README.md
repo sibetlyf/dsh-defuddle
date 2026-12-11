@@ -107,7 +107,7 @@ npm config set //36.138.53.195:4873/:_authToken=<TOKEN> --location=user
 | `name` | string | 文件名（不含 `.md`），省略时用网页标题 |
 | `overwrite` | boolean | 同名但 URL 不同也覆盖，默认 false（另存 `-2`） |
 | `knowledge` | boolean | 是否登记到 dsh-knowledge，默认 true |
-| `saveHtml` | boolean | 是否同时保存原始 HTML 并归档进知识库制品库，默认 true |
+| `saveHtml` | boolean | 是否同时保存原始 HTML 并归档进知识库制品库，默认 false（HTML 噪声大） |
 | `knowledgeBaseId` | string | 指定知识库 id，省略用 default 或插件配置 |
 | `tags` | string[] | frontmatter 标签，最多 20 个 |
 | `language` | string | 偏好语言 |
@@ -125,11 +125,11 @@ npm config set //36.138.53.195:4873/:_authToken=<TOKEN> --location=user
 HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html（4.2 KB，已入库（entryId 8a1…））
 ```
 
-### HTML 原文入库
+### HTML 原文入库（默认关闭）
 
-`saveHtml` 默认开启：抓到的原始 HTML 会以同名 `.html` 和 `.md` 并排保存，然后调用知识库的 `knowledge_artifact_archive`，把它作为**制品**（blob + 索引记录）存进知识库，保留可回溯的原文；Markdown 仍然作为可检索文档单独登记。
+`saveHtml` 默认关闭：原始页面 HTML 带大量导航、脚本和样式噪声，直接存并不好看。需要留存原文时显式传 `saveHtml: true`，抓到的 HTML 会以同名 `.html` 和 `.md` 并排保存，并调用知识库的 `knowledge_artifact_archive` 作为**制品**归档；Markdown 始终是可检索正文。
 
-这样一份网页在知识库里是两条记录：可搜索的正文（Markdown）和逐字节的原文快照（HTML）。`saveHtml: false` 可只存 Markdown。
+知识库默认只有一条 Markdown 记录；开启 `saveHtml` 后才追加逐字节的 HTML 原文快照。
 
 ## 与 dsh-knowledge 的联动
 
@@ -179,7 +179,7 @@ defuddle_save
 | `allowPrivateHosts` | `false` | 允许抓 localhost / 内网地址（测试用，默认拒绝） |
 | `allowLocalFiles` | `true` | 允许把本地 HTML 文件当输入 |
 | `useAsyncExtractors` | `false` | 允许 defuddle 站点评分器再请求第三方 API |
-| `saveHtml` | `true` | 保存原始 HTML 并归档进知识库制品库 |
+| `saveHtml` | `false` | 保存原始 HTML 并归档进知识库制品库（默认关闭） |
 | `knowledgeLink` | `true` | 保存时是否自动登记知识库 |
 | `knowledgeBaseId` | `""` | 默认知识库 id，空表示 default |
 | `knowledgeTimeoutMs` | `20000` | 知识库登记超时 |

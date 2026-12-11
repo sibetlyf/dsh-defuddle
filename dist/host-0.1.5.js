@@ -676,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.4";
+var VERSION = "0.1.5";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -688,7 +688,7 @@ var DEFAULT_CONFIG = {
   allowPrivateHosts: false,
   allowLocalFiles: true,
   useAsyncExtractors: false,
-  saveHtml: true,
+  saveHtml: false,
   knowledgeLink: true,
   knowledgeBaseId: "",
   knowledgeBaseName: "",
@@ -847,7 +847,8 @@ function createRuntime(ctx, config = {}) {
     });
     let htmlFile;
     let knowledgeHtml = { status: "skipped", reason: "\u672A\u4FDD\u5B58 HTML" };
-    if (input.saveHtml !== false && settings.saveHtml && typeof page.rawHtml === "string" && page.rawHtml.trim()) {
+    const wantHtml = input.saveHtml === true ? true : input.saveHtml === false ? false : settings.saveHtml;
+    if (wantHtml && typeof page.rawHtml === "string" && page.rawHtml.trim()) {
       const htmlPath = written.path.replace(/\.md$/i, ".html");
       await writeFile2(htmlPath, page.rawHtml, "utf8");
       htmlFile = {
@@ -1031,7 +1032,7 @@ var SAVE = {
       name: { type: "string", description: "\u6587\u4EF6\u540D\uFF08\u4E0D\u542B .md\uFF09\uFF0C\u7701\u7565\u65F6\u7528\u7F51\u9875\u6807\u9898\u3002" },
       overwrite: { type: "boolean", description: "\u540C\u540D\u4E14 URL \u4E0D\u540C\u65F6\u4E5F\u8986\u76D6\uFF0C\u9ED8\u8BA4 false\uFF08\u53E6\u5B58 -2\uFF09\u3002" },
       knowledge: { type: "boolean", description: "\u662F\u5426\u767B\u8BB0\u5230 dsh-knowledge\uFF0C\u9ED8\u8BA4 true\u3002" },
-      saveHtml: { type: "boolean", description: "\u662F\u5426\u540C\u65F6\u4FDD\u5B58\u539F\u59CB HTML \u5E76\u5B58\u8FDB\u77E5\u8BC6\u5E93\u5236\u54C1\u5E93\uFF0C\u9ED8\u8BA4 true\u3002" },
+      saveHtml: { type: "boolean", description: "\u662F\u5426\u540C\u65F6\u4FDD\u5B58\u539F\u59CB HTML \u5E76\u5B58\u8FDB\u77E5\u8BC6\u5E93\u5236\u54C1\u5E93\uFF0C\u9ED8\u8BA4 false\uFF08HTML \u566A\u58F0\u5927\uFF0C\u9ED8\u8BA4\u4E0D\u4FDD\u5B58\uFF09\u3002" },
       knowledgeBaseId: { type: "string", description: "\u6307\u5B9A\u77E5\u8BC6\u5E93 id\uFF1B\u7701\u7565\u7528 default \u77E5\u8BC6\u5E93\u6216\u63D2\u4EF6\u914D\u7F6E\u3002" },
       knowledgeBaseName: { type: "string", description: "\u6309\u540D\u5B57\u6307\u5B9A\u77E5\u8BC6\u5E93\uFF1B\u4E0D\u5B58\u5728\u65F6\u81EA\u52A8\u521B\u5EFA\u3002knowledgeBaseId \u4F18\u5148\u3002" },
       tags: { type: "array", items: { type: "string" }, description: "frontmatter \u6807\u7B7E\uFF0C\u6700\u591A 20 \u4E2A\u3002" },
@@ -1096,7 +1097,7 @@ function registerTools(ctx, runtime) {
         name: typeof args?.name === "string" ? args.name.trim() : void 0,
         overwrite: args?.overwrite === true,
         knowledge: args?.knowledge !== false,
-        saveHtml: args?.saveHtml !== false,
+        saveHtml: typeof args?.saveHtml === "boolean" ? args.saveHtml : void 0,
         knowledgeBaseId: typeof args?.knowledgeBaseId === "string" ? args.knowledgeBaseId.trim() : void 0,
         knowledgeBaseName: typeof args?.knowledgeBaseName === "string" ? args.knowledgeBaseName.trim() : void 0,
         tags: Array.isArray(args?.tags) ? args.tags : [],

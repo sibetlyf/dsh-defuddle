@@ -17,7 +17,7 @@ export const DEFAULT_CONFIG = {
   allowPrivateHosts: false,
   allowLocalFiles: true,
   useAsyncExtractors: false,
-  saveHtml: true,
+  saveHtml: false,
   knowledgeLink: true,
   knowledgeBaseId: '',
   knowledgeBaseName: '',
@@ -213,7 +213,8 @@ export function createRuntime(ctx, config = {}) {
     // 原始 HTML 与 Markdown 并排保存，并作为制品归档进知识库，保留可回溯的原文。
     let htmlFile
     let knowledgeHtml = { status: 'skipped', reason: '未保存 HTML' }
-    if (input.saveHtml !== false && settings.saveHtml && typeof page.rawHtml === 'string' && page.rawHtml.trim()) {
+    const wantHtml = input.saveHtml === true ? true : input.saveHtml === false ? false : settings.saveHtml
+    if (wantHtml && typeof page.rawHtml === 'string' && page.rawHtml.trim()) {
       const htmlPath = written.path.replace(/\.md$/i, '.html')
       await writeFile(htmlPath, page.rawHtml, 'utf8')
       htmlFile = {
