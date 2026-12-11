@@ -551,13 +551,13 @@ function decode(value) {
   if (isUnsupported(value)) return { status: "unsupported", reason: String(value).slice(0, 300) };
   return { status: "linked", ...parseLinkReceipt(value) };
 }
-async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, timeoutMs = 2e4 }) {
+async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, knowledgeBaseName, timeoutMs = 2e4 }) {
   if (!tools) return { status: "unavailable", reason: "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709\u53EF\u8C03\u7528\u7684 tools \u670D\u52A1\uFF0C\u77E5\u8BC6\u5E93\u672A\u8054\u52A8" };
   if (!exec?.agent) return { status: "unavailable", reason: "\u8C03\u7528\u4E0A\u4E0B\u6587\u91CC\u6CA1\u6709\u4F1A\u8BDD agent\uFF0C\u77E5\u8BC6\u5E93\u767B\u8BB0\u9700\u8981\u5B83" };
   const base = {
     path: filePath,
     ...title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {},
-    ...knowledgeBaseId && String(knowledgeBaseId).trim() ? { knowledgeBaseId: String(knowledgeBaseId).trim() } : {}
+    ...knowledgeBaseId && String(knowledgeBaseId).trim() ? { knowledgeBaseId: String(knowledgeBaseId).trim() } : knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}
   };
   if (typeof tools.execute === "function" && typeof tools.get === "function") {
     const modes = [];
@@ -675,7 +675,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 2e
 }
 
 // src/version.js
-var VERSION = "0.1.2";
+var VERSION = "0.1.3";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -690,6 +690,7 @@ var DEFAULT_CONFIG = {
   saveHtml: true,
   knowledgeLink: true,
   knowledgeBaseId: "",
+  knowledgeBaseName: "",
   knowledgeTimeoutMs: 2e4,
   filenameMaxLength: 80
 };
@@ -718,6 +719,7 @@ function normalizeConfig(config = {}) {
     saveHtml: bool(input.saveHtml, DEFAULT_CONFIG.saveHtml),
     knowledgeLink: bool(input.knowledgeLink, DEFAULT_CONFIG.knowledgeLink),
     knowledgeBaseId: stringOf(input.knowledgeBaseId, DEFAULT_CONFIG.knowledgeBaseId),
+    knowledgeBaseName: stringOf(input.knowledgeBaseName, DEFAULT_CONFIG.knowledgeBaseName),
     knowledgeTimeoutMs: positiveInt(input.knowledgeTimeoutMs, DEFAULT_CONFIG.knowledgeTimeoutMs, 1e3, 12e4),
     filenameMaxLength: positiveInt(input.filenameMaxLength, DEFAULT_CONFIG.filenameMaxLength, 8, 120)
   };
@@ -864,6 +866,7 @@ function createRuntime(ctx, config = {}) {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
+        knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs
       });
     }
@@ -1028,6 +1031,7 @@ var SAVE = {
       knowledge: { type: "boolean", description: "\u662F\u5426\u767B\u8BB0\u5230 dsh-knowledge\uFF0C\u9ED8\u8BA4 true\u3002" },
       saveHtml: { type: "boolean", description: "\u662F\u5426\u540C\u65F6\u4FDD\u5B58\u539F\u59CB HTML \u5E76\u5B58\u8FDB\u77E5\u8BC6\u5E93\u5236\u54C1\u5E93\uFF0C\u9ED8\u8BA4 true\u3002" },
       knowledgeBaseId: { type: "string", description: "\u6307\u5B9A\u77E5\u8BC6\u5E93 id\uFF1B\u7701\u7565\u7528 default \u77E5\u8BC6\u5E93\u6216\u63D2\u4EF6\u914D\u7F6E\u3002" },
+      knowledgeBaseName: { type: "string", description: "\u6309\u540D\u5B57\u6307\u5B9A\u77E5\u8BC6\u5E93\uFF1B\u4E0D\u5B58\u5728\u65F6\u81EA\u52A8\u521B\u5EFA\u3002knowledgeBaseId \u4F18\u5148\u3002" },
       tags: { type: "array", items: { type: "string" }, description: "frontmatter \u6807\u7B7E\uFF0C\u6700\u591A 20 \u4E2A\u3002" },
       language: { type: "string", description: "\u504F\u597D\u8BED\u8A00\uFF08BCP 47\uFF09\u3002" },
       contentSelector: { type: "string", description: "\u624B\u52A8\u6307\u5B9A\u6B63\u6587 CSS \u9009\u62E9\u5668\u3002" },
@@ -1092,6 +1096,7 @@ function registerTools(ctx, runtime) {
         knowledge: args?.knowledge !== false,
         saveHtml: args?.saveHtml !== false,
         knowledgeBaseId: typeof args?.knowledgeBaseId === "string" ? args.knowledgeBaseId.trim() : void 0,
+        knowledgeBaseName: typeof args?.knowledgeBaseName === "string" ? args.knowledgeBaseName.trim() : void 0,
         tags: Array.isArray(args?.tags) ? args.tags : [],
         language: typeof args?.language === "string" ? args.language.trim() : void 0,
         contentSelector: typeof args?.contentSelector === "string" ? args.contentSelector.trim() : void 0,

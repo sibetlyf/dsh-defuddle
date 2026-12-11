@@ -20,6 +20,7 @@ export const DEFAULT_CONFIG = {
   saveHtml: true,
   knowledgeLink: true,
   knowledgeBaseId: '',
+  knowledgeBaseName: '',
   knowledgeTimeoutMs: 20_000,
   filenameMaxLength: 80,
 }
@@ -53,6 +54,7 @@ export function normalizeConfig(config = {}) {
     saveHtml: bool(input.saveHtml, DEFAULT_CONFIG.saveHtml),
     knowledgeLink: bool(input.knowledgeLink, DEFAULT_CONFIG.knowledgeLink),
     knowledgeBaseId: stringOf(input.knowledgeBaseId, DEFAULT_CONFIG.knowledgeBaseId),
+    knowledgeBaseName: stringOf(input.knowledgeBaseName, DEFAULT_CONFIG.knowledgeBaseName),
     knowledgeTimeoutMs: positiveInt(input.knowledgeTimeoutMs, DEFAULT_CONFIG.knowledgeTimeoutMs, 1_000, 120_000),
     filenameMaxLength: positiveInt(input.filenameMaxLength, DEFAULT_CONFIG.filenameMaxLength, 8, 120),
   }
@@ -233,6 +235,7 @@ export function createRuntime(ctx, config = {}) {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
+        knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs,
       })
     }

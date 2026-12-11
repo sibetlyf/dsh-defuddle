@@ -100,17 +100,22 @@ function decode(value) {
  * @param {string} options.filePath - 绝对路径。
  * @param {string} [options.title]
  * @param {string} [options.knowledgeBaseId]
+ * @param {string} [options.knowledgeBaseName]
  * @param {number} [options.timeoutMs]
  * @returns {Promise<{status: 'linked'|'unavailable'|'unsupported'|'failed', entryId?: string, knowledgeBase?: string, title?: string, reason?: string, message?: string}>}
  */
-export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, timeoutMs = 20_000 }) {
+export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, knowledgeBaseName, timeoutMs = 20_000 }) {
   if (!tools) return { status: 'unavailable', reason: '当前宿主没有可调用的 tools 服务，知识库未联动' }
   if (!exec?.agent) return { status: 'unavailable', reason: '调用上下文里没有会话 agent，知识库登记需要它' }
 
   const base = {
     path: filePath,
     ...(title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}),
-    ...(knowledgeBaseId && String(knowledgeBaseId).trim() ? { knowledgeBaseId: String(knowledgeBaseId).trim() } : {}),
+    ...(knowledgeBaseId && String(knowledgeBaseId).trim()
+      ? { knowledgeBaseId: String(knowledgeBaseId).trim() }
+      : knowledgeBaseName && String(knowledgeBaseName).trim()
+        ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) }
+        : {}),
   }
 
   // 新版宿主：ToolRuntime.execute(单次调用)。先按可见性排顺序，看不到就都试一次。
