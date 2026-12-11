@@ -21,7 +21,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run build && npm test"
   },
   "files": [
     "src",
@@ -46,6 +47,14 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sibetlyf/dsh-defuddle.git"
+  },
+  "homepage": "https://github.com/sibetlyf/dsh-defuddle#readme",
+  "bugs": {
+    "url": "https://github.com/sibetlyf/dsh-defuddle/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
     "defuddle": "^0.19.13",
