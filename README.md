@@ -109,11 +109,16 @@ dsh plugin --profile web add dsh-defuddle
 
 ## 与 dsh-knowledge 的联动
 
-不是复制数据库、也不 import 知识库内部模块，而是走宿主公共的 `tools` 服务调用 `knowledge_doc_link`：
+不是复制数据库、也不 import 知识库内部模块，而是走宿主公共的 `tools` 服务调用知识库的 `knowledge_doc_link` 操作：
 
 ```
-defuddle_save → 写 md 文件 → tools.execute(knowledge_doc_link, {path, title}) → 知识库条目
+defuddle_save
+  → 写 md 文件
+  → tools.execute('knowledge', { action: 'call', tool: 'knowledge_doc_link', arguments: { path, title } })
+  → 知识库条目
 ```
+
+新版 dsh-knowledge 只暴露一个 `knowledge` 组合工具（操作用 `action/tool/arguments` 派发）；旧版把 `knowledge_doc_link` 作为独立工具。插件两种都支持，按可见性自动选择。
 
 这样知识库换本地/远程实现、换版本都不影响插件；没装知识库时文件照常保存，只是回执里说明未登记。
 
@@ -173,7 +178,7 @@ defuddle_save → 写 md 文件 → tools.execute(knowledge_doc_link, {path, tit
 
 ```powershell
 npm install
-npm test                 # 52 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
+npm test                 # 56 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
 node scripts/smoke.mjs https://stephango.com/saw https://en.wikipedia.org/wiki/Markdown
 ```
 

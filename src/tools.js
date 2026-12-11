@@ -1,4 +1,5 @@
 // 暴露给 DSH Agent 的两张工具：只读抽取、保存（可选同步知识库）。
+import { jsonSafe } from './json.js'
 import { previewOf } from './markdown.js'
 import { publicPage } from './runtime.js'
 
@@ -169,7 +170,7 @@ export function registerTools(ctx, runtime) {
         truncated: full.truncated,
       }
       if (args?.includeMarkdown === true) value.markdown = full.text
-      return value
+      return jsonSafe(value)
     },
   }
 
@@ -190,7 +191,7 @@ export function registerTools(ctx, runtime) {
         previewChars: args?.previewChars,
       }, exec)
       const receipt = saveReceipt(result)
-      return { receipt, ...result }
+      return jsonSafe({ receipt, ...result })
     },
   }
 

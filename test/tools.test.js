@@ -6,7 +6,7 @@ import { apply } from '../src/host.js'
 import { ARTICLE, fakeContext, fakeExec, fakeTools, tempDir } from './helpers.js'
 
 function setup(options = {}) {
-  const tools = fakeTools({ tools: { knowledge_doc_link: {} }, ...options.tools })
+  const tools = fakeTools({ tools: { knowledge: {} }, ...options.tools })
   const { ctx, registered } = fakeContext({ tools })
   apply(ctx, { outputDir: 'documents/web-clips', ...options.config })
   return { tools, registered, ctx }
@@ -36,6 +36,8 @@ test('defuddle_extract 返回结构化数据和可选 Markdown', async () => {
   assert.match(value.preview, /正文抽取/)
   assert.equal(value.truncated, false)
   assert.equal(value.page.schema.items[0].type, 'Article')
+  // 宿主会校验工具输出是无损 JSON
+  assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
 })
 
 test('defuddle_extract 默认只给 preview，并遵守 maxCharacters', async () => {
@@ -68,8 +70,11 @@ test('defuddle_save 落盘并自动登记知识库', async () => {
     assert.match(value.receipt, /已保存/)
     assert.match(value.receipt, /知识库：已登记外链文档/)
     assert.equal(tools.calls.length, 1)
-    assert.equal(tools.calls[0].arguments.path, value.file.path)
-    assert.equal(tools.calls[0].arguments.title, '把网页变成 Markdown 的三种取舍')
+    assert.equal(tools.calls[0].name, 'knowledge')
+    assert.equal(tools.calls[0].arguments.tool, 'knowledge_doc_link')
+    assert.equal(tools.calls[0].arguments.arguments.path, value.file.path)
+    assert.equal(tools.calls[0].arguments.arguments.title, '把网页变成 Markdown 的三种取舍')
+    assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
   } finally {
     await cleanup()
   }

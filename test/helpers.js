@@ -26,6 +26,9 @@ export function fakeTools({ tools = {}, reply, throwOnExecute } = {}) {
     async execute(input) {
       calls.push(input)
       if (throwOnExecute) throw throwOnExecute
+      if (!(input.name in tools)) {
+        return { isError: true, error: { code: 'UNKNOWN_TOOL', message: `unknown tool "${input.name}"` }, content: [] }
+      }
       if (typeof reply === 'function') return reply(input)
       return {
         isError: false,

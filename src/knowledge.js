@@ -1,9 +1,14 @@
 // 与 dsh-knowledge 联动：把刚保存的 Markdown 登记成「外链知识文档」。
-// 不 import 知识库内部模块，只通过宿主公共的 tools 服务调它的 knowledge_doc_link 工具。
-// 好处是知识库换本地/远程实现、换版本都不影响这里；没装知识库时安静降级。
+// 不 import 知识库内部模块，只通过宿主公共的 tools 服务调它的 knowledge_doc_link。
+//
+// 兼容两种暴露方式：
+//   - 新版 dsh-knowledge 只有一个 knowledge 工具，操作用 action/tool/arguments 派发；
+//   - 旧版把 knowledge_doc_link 作为独立工具注册。
+// 没装知识库、后端不支持或调用失败都只降级，不影响文件保存。
 import { randomUUID } from 'node:crypto'
 
 const LINK_TOOL = 'knowledge_doc_link'
+const ENTRY_TOOL = 'knowledge'
 
 /** 取宿主的 tools 服务（invoke 时拿，插件加载顺序不影响）。 */
 export function toolsServiceOf(ctx) {
@@ -22,6 +27,10 @@ function textOfContent(content) {
 function messageOf(result) {
   const error = result?.error
   return String(error?.message ?? textOfContent(result?.content) ?? '知识库工具调用失败').slice(0, 500)
+}
+
+function isUnknownTool(text) {
+  return /unknown tool|not registered|not found/i.test(String(text ?? ''))
 }
 
 /** 解析 knowledge_doc_link 的中文回执，尽量给出 entryId 和知识库 id。 */
@@ -45,11 +54,49 @@ function combineSignal(caller, timeoutMs) {
   return caller ? AbortSignal.any([caller, timeout]) : timeout
 }
 
+function visible(tools, name, agent) {
+  if (typeof tools.get !== 'function') return undefined
+  try {
+    return tools.get(name, agent)
+  } catch {
+    return undefined
+  }
+}
+
+/** 统一发起一次嵌套工具调用，返回 { ok, value, reason, unknown }。 */
+async function invoke(tools, exec, name, args, timeoutMs) {
+  try {
+    const result = await tools.execute({
+      callId: `dsh-defuddle:${randomUUID()}`,
+      name,
+      arguments: args,
+      signal: combineSignal(exec.signal, timeoutMs),
+      agent: exec.agent,
+      ...(exec.token !== undefined ? { parent: exec.token } : {}),
+      ...(exec.rootCallId !== undefined ? { rootCallId: exec.rootCallId } : {}),
+    })
+    if (result?.isError) {
+      const reason = messageOf(result)
+      return { ok: false, reason, unknown: isUnknownTool(reason) }
+    }
+    const value = typeof result?.value === 'string' ? result.value : textOfContent(result?.content)
+    return { ok: true, value }
+  } catch (error) {
+    const reason = String(error?.message ?? error)
+    return { ok: false, reason, unknown: isUnknownTool(reason) }
+  }
+}
+
+function decode(value) {
+  if (isUnsupported(value)) return { status: 'unsupported', reason: String(value).slice(0, 300) }
+  return { status: 'linked', ...parseLinkReceipt(value) }
+}
+
 /**
  * 调知识库的 knowledge_doc_link。
  * @param {object} options
  * @param {object} options.tools - 宿主 tools 服务。
- * @param {object} options.exec - 当前工具执行上下文（带 agent/ token / signal）。
+ * @param {object} options.exec - 当前工具执行上下文（带 agent / token / signal）。
  * @param {string} options.filePath - 绝对路径。
  * @param {string} [options.title]
  * @param {string} [options.knowledgeBaseId]
@@ -60,56 +107,49 @@ export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeB
   if (!tools) return { status: 'unavailable', reason: '当前宿主没有可调用的 tools 服务，知识库未联动' }
   if (!exec?.agent) return { status: 'unavailable', reason: '调用上下文里没有会话 agent，知识库登记需要它' }
 
-  const args = {
+  const base = {
     path: filePath,
     ...(title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}),
     ...(knowledgeBaseId && String(knowledgeBaseId).trim() ? { knowledgeBaseId: String(knowledgeBaseId).trim() } : {}),
   }
 
-  // 新版宿主：ToolRuntime.execute(单次调用)。先查定义，能区分「没装知识库」和「调用失败」。
-  if (typeof tools.get === 'function') {
-    let definition
-    try {
-      definition = tools.get(LINK_TOOL, exec.agent)
-    } catch {
-      definition = undefined
+  // 新版宿主：ToolRuntime.execute(单次调用)。先按可见性排顺序，看不到就都试一次。
+  if (typeof tools.execute === 'function' && typeof tools.get === 'function') {
+    const modes = []
+    if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push('entry')
+    if (visible(tools, LINK_TOOL, exec.agent)) modes.push('direct')
+    if (!modes.length) modes.push('entry', 'direct')
+
+    let lastReason = ''
+    for (const mode of modes) {
+      const attempt = mode === 'entry'
+        ? await invoke(tools, exec, ENTRY_TOOL, { action: 'call', tool: LINK_TOOL, arguments: base }, timeoutMs)
+        : await invoke(tools, exec, LINK_TOOL, base, timeoutMs)
+      if (attempt.ok) return decode(attempt.value)
+      lastReason = attempt.reason
+      if (!attempt.unknown) return isUnsupported(attempt.reason) ? { status: 'unsupported', reason: attempt.reason } : { status: 'failed', reason: attempt.reason }
     }
-    if (!definition) {
-      return { status: 'unavailable', reason: `没有找到 dsh-knowledge 的 ${LINK_TOOL} 工具（未安装或未启用知识库插件）` }
+    return {
+      status: 'unavailable',
+      reason: `没有找到 dsh-knowledge 的 ${LINK_TOOL}（未安装、未启用，或宿主不允许插件调用其它工具）${lastReason ? `：${lastReason}` : ''}`,
     }
-    let result
-    try {
-      result = await tools.execute({
-        callId: `dsh-defuddle:${randomUUID()}`,
-        name: LINK_TOOL,
-        arguments: args,
-        signal: combineSignal(exec.signal, timeoutMs),
-        agent: exec.agent,
-        ...(exec.token !== undefined ? { parent: exec.token } : {}),
-        ...(exec.rootCallId !== undefined ? { rootCallId: exec.rootCallId } : {}),
-      })
-    } catch (error) {
-      return { status: 'failed', reason: `知识库登记失败：${error?.message ?? error}` }
-    }
-    if (result?.isError) {
-      const reason = messageOf(result)
-      if (isUnsupported(reason)) return { status: 'unsupported', reason }
-      return { status: 'failed', reason }
-    }
-    const text = typeof result?.value === 'string' ? result.value : textOfContent(result?.content)
-    if (isUnsupported(text)) return { status: 'unsupported', reason: String(text).slice(0, 300) }
-    return { status: 'linked', ...parseLinkReceipt(text) }
   }
 
   // 旧版宿主的批量执行接口：同样只走公共方法，不做任何内部 import。
   if (typeof tools.executable === 'function') {
-    const definition = tools.executable(LINK_TOOL)
+    const definition = tools.executable(ENTRY_TOOL) ?? tools.executable(LINK_TOOL)
     if (!definition) return { status: 'unavailable', reason: `没有找到 dsh-knowledge 的 ${LINK_TOOL} 工具` }
     const id = `dsh-defuddle:${randomUUID()}`
+    const composite = definition.name === ENTRY_TOOL
     let batch
     try {
       batch = await tools.execute({
-        calls: [{ type: 'tool-call', id, name: LINK_TOOL, arguments: JSON.stringify(args) }],
+        calls: [{
+          type: 'tool-call',
+          id,
+          name: definition.name,
+          arguments: JSON.stringify(composite ? { action: 'call', tool: LINK_TOOL, arguments: base } : base),
+        }],
         signal: combineSignal(exec.signal, timeoutMs),
         ...(exec.agent !== undefined ? { agent: exec.agent } : {}),
       })
@@ -117,11 +157,13 @@ export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeB
       return { status: 'failed', reason: `知识库登记失败：${error?.message ?? error}` }
     }
     const result = batch?.results?.find(entry => entry.callId === id)?.result
-    if (result?.isError) return { status: 'failed', reason: String(result?.error?.message ?? '知识库工具调用失败').slice(0, 500) }
-    const value = result?.value
-    const text = typeof value === 'string' ? value : textOfContent(result?.content)
-    if (isUnsupported(text)) return { status: 'unsupported', reason: String(text).slice(0, 300) }
-    return { status: 'linked', ...parseLinkReceipt(text) }
+    if (result?.isError) {
+      const reason = String(result?.error?.message ?? '知识库工具调用失败').slice(0, 500)
+      if (isUnknownTool(reason)) return { status: 'unavailable', reason }
+      return isUnsupported(reason) ? { status: 'unsupported', reason } : { status: 'failed', reason }
+    }
+    const value = typeof result?.value === 'string' ? result.value : textOfContent(result?.content)
+    return decode(value)
   }
 
   return { status: 'unavailable', reason: '宿主 tools 服务不支持直接调用其它插件的工具' }
