@@ -1,11 +1,11 @@
-﻿{
+{
   "name": "dsh-defuddle",
   "version": "0.1.2",
   "description": "DeepSeek Harness plugin: URL to structured page data and clean Markdown, saved to a file and linked into dsh-knowledge.",
   "type": "module",
-  "main": "dist/host.js",
+  "main": "dist/host-0.1.2.js",
   "exports": {
-    ".": "./dist/host.js",
+    ".": "./dist/host-0.1.2.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -65,4 +65,3 @@
     "esbuild": "^0.25.12"
   }
 }
-
