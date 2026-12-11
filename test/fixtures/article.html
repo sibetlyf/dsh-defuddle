@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>把网页变成 Markdown 的三种取舍 - 示例站点</title>
+  <meta name="author" content="李亚峰">
+  <meta name="description" content="正文抽取不是把 HTML 拍平，而是在噪声里保住结构。">
+  <meta property="og:site_name" content="示例站点">
+  <meta property="og:image" content="/images/cover.png">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="canonical" href="https://example.com/articles/web-to-markdown">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "headline": "把网页变成 Markdown 的三种取舍",
+      "datePublished": "2026-03-04T09:30:00+08:00",
+      "author": { "@type": "Person", "name": "李亚峰" },
+      "publisher": { "@type": "Organization", "name": "示例站点" },
+      "articleSection": "工程实践"
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <nav><a href="/">首页</a><a href="/archive">归档</a><a href="/about">关于</a></nav>
+  </header>
+  <div class="ad-banner">双十一大促，点击领取优惠券</div>
+  <main>
+    <article>
+      <h1>把网页变成 Markdown 的三种取舍</h1>
+      <p>正文抽取不是把 HTML 拍平，而是在噪声里保住结构。标题、列表、代码块和表格都要留下来。</p>
+      <h2>一、先判断哪块是正文</h2>
+      <p>导航、推荐位和评论区的文字密度往往比正文还高，所以不能只按字数选。要看链接密度和语义标签。</p>
+      <ul>
+        <li>优先看 <code>&lt;article&gt;</code> 与 <code>&lt;main&gt;</code>；</li>
+        <li>再看文章类名与 JSON-LD 的 <code>articleBody</code>；</li>
+        <li>最后才退回启发式打分。</li>
+      </ul>
+      <h2>二、保留可读的 Markdown</h2>
+      <p>列表、引用、代码和图片都要转成读者能直接看的形式。比如这段代码：</p>
+      <pre><code class="language-js">const page = await defuddle(html, url)
+console.log(page.contentMarkdown)</code></pre>
+      <blockquote><p>抽取的目标不是完整，而是让人愿意读完。</p></blockquote>
+      <p>图片也一样：<img src="/images/diagram.png" alt="抽取流程示意图"> 保留 alt 比保留尺寸更重要。</p>
+      <table>
+        <thead><tr><th>方案</th><th>优点</th><th>代价</th></tr></thead>
+        <tbody>
+          <tr><td>正则</td><td>快</td><td>脆</td></tr>
+          <tr><td>DOM 打分</td><td>稳</td><td>慢</td></tr>
+        </tbody>
+      </table>
+      <h2>三、把结果放到能被检索的地方</h2>
+      <p>存成 Markdown 只是第一步，登记进知识库之后，下次搜索才能找到它。</p>
+    </article>
+  </main>
+  <aside class="related"><h3>相关文章</h3><a href="/nope">另一篇不该出现的文章</a></aside>
+  <footer>© 2026 示例站点 · 保留所有权利 · 备案号 000000</footer>
+  <script>window.__TRACKING__ = 'should-not-appear'</script>
+</body>
+</html>

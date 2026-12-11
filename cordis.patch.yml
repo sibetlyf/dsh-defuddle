@@ -1,0 +1,10 @@
+# dsh-defuddle：网页 → 结构化数据 + Markdown，可选联动 dsh-knowledge
+- insert:
+    - id: defuddle
+      name: 'dsh-defuddle'
+      # 默认值见 src/runtime.js 的 DEFAULT_CONFIG；需要改的话在 profile 的
+      # cordis.patch.yml 里用 - id: defuddle 覆盖 config，例如：
+      # config:
+      #   outputDir: documents/web-clips
+      #   knowledgeLink: true
+      #   knowledgeBaseId: default
