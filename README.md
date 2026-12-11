@@ -42,6 +42,22 @@ dsh plugin --profile web add dsh-defuddle
 
 再把 `"dsh-defuddle"` 加进 profile 的 `dsh.profile.bundles`。
 
+### 内部 registry（moma）
+
+`dsh-defuddle@0.1.1` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`。
+
+```powershell
+dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
+```
+
+如果本机 `~/.npmrc` 没有该 registry 的 token，先配置：
+
+```powershell
+npm config set //36.138.53.195:4873/:_authToken=<TOKEN> --location=user
+```
+
+装完同样把 `"dsh-defuddle"` 加进 `dsh.profile.bundles` 并重启 DSH。
+
 ## 工具
 
 ### `defuddle_extract` — 只读取
@@ -181,6 +197,9 @@ npm install
 npm run build            # src → dist/host.js（已随仓库提交，改源码后需要重新构建）
 npm test                 # 57 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
 node scripts/smoke.mjs https://stephango.com/saw https://en.wikipedia.org/wiki/Markdown
+
+# 发布到团队 registry
+npm publish --registry=http://36.138.53.195:4873/
 ```
 
 目录：

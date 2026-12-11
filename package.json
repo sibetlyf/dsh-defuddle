@@ -53,8 +53,7 @@
     "url": "https://github.com/sibetlyf/dsh-defuddle/issues"
   },
   "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
+    "access": "public"
   },
   "dependencies": {
     "defuddle": "^0.19.13",
