@@ -245,6 +245,7 @@ export function createRuntime(ctx, config = {}) {
         exec,
         filePath: htmlFile.path,
         title: `${page.title}（HTML 原文）`,
+        knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs,
       })
     }

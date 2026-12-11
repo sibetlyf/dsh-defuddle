@@ -199,12 +199,13 @@ function decodeArchive(value) {
  * 把原始 HTML 作为制品归档进知识库（blob + 索引记录）。
  * 新版走 knowledge 组合工具的操作派发，旧版回退到独立工具。
  */
-export async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 20_000 }) {
+export async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseName, timeoutMs = 20_000 }) {
   if (!tools) return { status: 'unavailable', reason: '当前宿主没有可调用的 tools 服务' }
   if (!exec?.agent) return { status: 'unavailable', reason: '调用上下文里没有会话 agent' }
   const args = {
     path: filePath,
     ...(title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}),
+    ...(knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}),
   }
   if (typeof tools.execute === 'function' && typeof tools.get === 'function') {
     const modes = []

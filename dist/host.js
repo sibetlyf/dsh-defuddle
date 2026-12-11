@@ -626,12 +626,13 @@ function decodeArchive(value) {
   }
   return { status: "skipped", reason: String(parsed?.reason ?? "\u5F52\u6863\u88AB\u8DF3\u8FC7").slice(0, 300) };
 }
-async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 2e4 }) {
+async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseName, timeoutMs = 2e4 }) {
   if (!tools) return { status: "unavailable", reason: "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709\u53EF\u8C03\u7528\u7684 tools \u670D\u52A1" };
   if (!exec?.agent) return { status: "unavailable", reason: "\u8C03\u7528\u4E0A\u4E0B\u6587\u91CC\u6CA1\u6709\u4F1A\u8BDD agent" };
   const args = {
     path: filePath,
-    ...title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}
+    ...title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {},
+    ...knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}
   };
   if (typeof tools.execute === "function" && typeof tools.get === "function") {
     const modes = [];
@@ -675,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 2e
 }
 
 // src/version.js
-var VERSION = "0.1.3";
+var VERSION = "0.1.4";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -876,6 +877,7 @@ function createRuntime(ctx, config = {}) {
         exec,
         filePath: htmlFile.path,
         title: `${page.title}\uFF08HTML \u539F\u6587\uFF09`,
+        knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs
       });
     }
