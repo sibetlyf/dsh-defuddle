@@ -1,10 +1,11 @@
 // 运行时：配置归一化 + 「链接 → 结构化数据 → Markdown → 文件/知识库」的主流程。
+import { writeFile } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 import { readLocalPage, fetchPage } from './net.js'
 import { extractPage } from './extract.js'
 import { previewOf, renderDocument } from './markdown.js'
 import { displayPath, resolveClipTarget, writeClip } from './store.js'
-import { linkToKnowledge, toolsServiceOf } from './knowledge.js'
+import { archiveToKnowledge, linkToKnowledge, toolsServiceOf } from './knowledge.js'
 import { VERSION } from './version.js'
 
 export const DEFAULT_CONFIG = {
@@ -16,6 +17,7 @@ export const DEFAULT_CONFIG = {
   allowPrivateHosts: false,
   allowLocalFiles: true,
   useAsyncExtractors: false,
+  saveHtml: true,
   knowledgeLink: true,
   knowledgeBaseId: '',
   knowledgeTimeoutMs: 20_000,
@@ -48,6 +50,7 @@ export function normalizeConfig(config = {}) {
     allowPrivateHosts: bool(input.allowPrivateHosts, DEFAULT_CONFIG.allowPrivateHosts),
     allowLocalFiles: bool(input.allowLocalFiles, DEFAULT_CONFIG.allowLocalFiles),
     useAsyncExtractors: bool(input.useAsyncExtractors, DEFAULT_CONFIG.useAsyncExtractors),
+    saveHtml: bool(input.saveHtml, DEFAULT_CONFIG.saveHtml),
     knowledgeLink: bool(input.knowledgeLink, DEFAULT_CONFIG.knowledgeLink),
     knowledgeBaseId: stringOf(input.knowledgeBaseId, DEFAULT_CONFIG.knowledgeBaseId),
     knowledgeTimeoutMs: positiveInt(input.knowledgeTimeoutMs, DEFAULT_CONFIG.knowledgeTimeoutMs, 1_000, 120_000),
@@ -165,6 +168,8 @@ export function createRuntime(ctx, config = {}) {
     data.url = page.url
     data.bytes = page.bytes
     data.charset = page.charset
+    // 原始 HTML 只给 save 用，不进入工具返回值
+    data.rawHtml = page.html
     return data
   }
 
@@ -203,6 +208,23 @@ export function createRuntime(ctx, config = {}) {
       overwrite: input.overwrite === true,
     })
 
+    // 原始 HTML 与 Markdown 并排保存，并作为制品归档进知识库，保留可回溯的原文。
+    let htmlFile
+    let knowledgeHtml = { status: 'skipped', reason: '未保存 HTML' }
+    if (input.saveHtml !== false && settings.saveHtml && typeof page.rawHtml === 'string' && page.rawHtml.trim()) {
+      const htmlPath = written.path.replace(/\.md$/i, '.html')
+      await writeFile(htmlPath, page.rawHtml, 'utf8')
+      htmlFile = {
+        path: htmlPath,
+        displayPath: displayPath(htmlPath, base),
+        bytes: Buffer.byteLength(page.rawHtml, 'utf8'),
+      }
+      if (input.knowledge !== false && settings.knowledgeLink) {
+        // 先登记 Markdown（可检索正文），再归档 HTML 原文；顺序对用户可见的回执更自然。
+        knowledgeHtml = { status: 'pending' }
+      }
+    }
+
     let knowledge = { status: 'skipped', reason: '本次调用要求只存文件（knowledge=false）' }
     if (input.knowledge !== false && settings.knowledgeLink) {
       knowledge = await linkToKnowledge({
@@ -211,6 +233,15 @@ export function createRuntime(ctx, config = {}) {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
+        timeoutMs: settings.knowledgeTimeoutMs,
+      })
+    }
+    if (knowledgeHtml.status === 'pending' && htmlFile !== undefined) {
+      knowledgeHtml = await archiveToKnowledge({
+        tools: toolsServiceOf(ctx),
+        exec,
+        filePath: htmlFile.path,
+        title: `${page.title}（HTML 原文）`,
         timeoutMs: settings.knowledgeTimeoutMs,
       })
     }
@@ -225,6 +256,8 @@ export function createRuntime(ctx, config = {}) {
         action: written.action,
       },
       knowledge,
+      ...(htmlFile === undefined ? {} : { htmlFile }),
+      knowledgeHtml,
       markdownChars: markdown.length,
       preview: preview.text,
       previewTruncated: preview.truncated,

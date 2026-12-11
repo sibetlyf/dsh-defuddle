@@ -168,3 +168,78 @@ export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeB
 
   return { status: 'unavailable', reason: '宿主 tools 服务不支持直接调用其它插件的工具' }
 }
+
+const ARCHIVE_TOOL = 'knowledge_artifact_archive'
+
+function decodeArchive(value) {
+  let parsed
+  try {
+    parsed = JSON.parse(String(value ?? ''))
+  } catch {
+    return { status: 'failed', reason: String(value ?? '').slice(0, 300) }
+  }
+  if (parsed?.saved === true) {
+    return {
+      status: 'archived',
+      ...(typeof parsed.entryId === 'string' ? { entryId: parsed.entryId } : {}),
+      ...(typeof parsed.knowledgeBaseId === 'string' ? { knowledgeBaseId: parsed.knowledgeBaseId } : {}),
+      ...(typeof parsed.bytes === 'number' ? { bytes: parsed.bytes } : {}),
+      action: String(parsed.action ?? 'created'),
+    }
+  }
+  return { status: 'skipped', reason: String(parsed?.reason ?? '归档被跳过').slice(0, 300) }
+}
+
+/**
+ * 把原始 HTML 作为制品归档进知识库（blob + 索引记录）。
+ * 新版走 knowledge 组合工具的操作派发，旧版回退到独立工具。
+ */
+export async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 20_000 }) {
+  if (!tools) return { status: 'unavailable', reason: '当前宿主没有可调用的 tools 服务' }
+  if (!exec?.agent) return { status: 'unavailable', reason: '调用上下文里没有会话 agent' }
+  const args = {
+    path: filePath,
+    ...(title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}),
+  }
+  if (typeof tools.execute === 'function' && typeof tools.get === 'function') {
+    const modes = []
+    if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push('entry')
+    if (visible(tools, ARCHIVE_TOOL, exec.agent)) modes.push('direct')
+    if (!modes.length) modes.push('entry')
+    let lastReason = ''
+    for (const mode of modes) {
+      const attempt = mode === 'entry'
+        ? await invoke(tools, exec, ENTRY_TOOL, { action: 'call', tool: ARCHIVE_TOOL, arguments: args }, timeoutMs)
+        : await invoke(tools, exec, ARCHIVE_TOOL, args, timeoutMs)
+      if (attempt.ok) return decodeArchive(attempt.value)
+      lastReason = attempt.reason
+      if (!attempt.unknown) return { status: 'failed', reason: attempt.reason }
+    }
+    return { status: 'unavailable', reason: `知识库没有提供 ${ARCHIVE_TOOL}${lastReason ? `：${lastReason}` : ''}` }
+  }
+  if (typeof tools.executable === 'function') {
+    const definition = tools.executable(ENTRY_TOOL) ?? tools.executable(ARCHIVE_TOOL)
+    if (!definition) return { status: 'unavailable', reason: `没有找到 dsh-knowledge 的 ${ARCHIVE_TOOL}` }
+    const id = `dsh-defuddle:${randomUUID()}`
+    const composite = definition.name === ENTRY_TOOL
+    let batch
+    try {
+      batch = await tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id,
+          name: definition.name,
+          arguments: JSON.stringify(composite ? { action: 'call', tool: ARCHIVE_TOOL, arguments: args } : args),
+        }],
+        signal: combineSignal(exec.signal, timeoutMs),
+        ...(exec.agent !== undefined ? { agent: exec.agent } : {}),
+      })
+    } catch (error) {
+      return { status: 'failed', reason: `HTML 归档失败：${error?.message ?? error}` }
+    }
+    const result = batch?.results?.find(entry => entry.callId === id)?.result
+    if (result?.isError) return { status: 'failed', reason: String(result?.error?.message ?? '归档失败').slice(0, 500) }
+    return decodeArchive(typeof result?.value === 'string' ? result.value : textOfContent(result?.content))
+  }
+  return { status: 'unavailable', reason: '宿主 tools 服务不支持直接调用其它插件的工具' }
+}

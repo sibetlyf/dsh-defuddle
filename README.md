@@ -107,13 +107,14 @@ npm config set //36.138.53.195:4873/:_authToken=<TOKEN> --location=user
 | `name` | string | 文件名（不含 `.md`），省略时用网页标题 |
 | `overwrite` | boolean | 同名但 URL 不同也覆盖，默认 false（另存 `-2`） |
 | `knowledge` | boolean | 是否登记到 dsh-knowledge，默认 true |
+| `saveHtml` | boolean | 是否同时保存原始 HTML 并归档进知识库制品库，默认 true |
 | `knowledgeBaseId` | string | 指定知识库 id，省略用 default 或插件配置 |
 | `tags` | string[] | frontmatter 标签，最多 20 个 |
 | `language` | string | 偏好语言 |
 | `contentSelector` | string | 手动指定正文 CSS 选择器 |
 | `previewChars` | integer | 回执里的正文预览字符数，默认 600 |
 
-返回里 `file.action` 有三种：`created`、`updated`（同 URL 更新 / 显式路径 / overwrite）、`copied`（不同 URL 同名另存）。`knowledge.status` 有 `linked`、`skipped`、`unavailable`、`unsupported`、`failed`。
+返回里 `file.action` 有三种：`created`、`updated`（同 URL 更新 / 显式路径 / overwrite）、`copied`（不同 URL 同名另存）。`knowledge.status` 有 `linked`、`skipped`、`unavailable`、`unsupported`、`failed`。开启 `saveHtml` 时还会返回 `htmlFile`（原始 HTML 路径、大小）和 `knowledgeHtml`（`archived` / `skipped` / `unavailable` / `failed`）。
 
 命令行式的回执长这样：
 
@@ -121,17 +122,27 @@ npm config set //36.138.53.195:4873/:_authToken=<TOKEN> --location=user
 已保存：documents/web-clips/把网页变成 Markdown 的三种取舍.md（新建，1.6 KB）
 《把网页变成 Markdown 的三种取舍》— 示例站点 · 李亚峰 · 265 词 · Markdown 1010 字
 知识库：已登记外链文档（entryId 0f3…，知识库 default）
+HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html（4.2 KB，已入库（entryId 8a1…））
 ```
+
+### HTML 原文入库
+
+`saveHtml` 默认开启：抓到的原始 HTML 会以同名 `.html` 和 `.md` 并排保存，然后调用知识库的 `knowledge_artifact_archive`，把它作为**制品**（blob + 索引记录）存进知识库，保留可回溯的原文；Markdown 仍然作为可检索文档单独登记。
+
+这样一份网页在知识库里是两条记录：可搜索的正文（Markdown）和逐字节的原文快照（HTML）。`saveHtml: false` 可只存 Markdown。
 
 ## 与 dsh-knowledge 的联动
 
-不是复制数据库、也不 import 知识库内部模块，而是走宿主公共的 `tools` 服务调用知识库的 `knowledge_doc_link` 操作：
+不是复制数据库、也不 import 知识库内部模块，而是走宿主公共的 `tools` 服务调用知识库操作：
 
 ```
 defuddle_save
   → 写 md 文件
   → tools.execute('knowledge', { action: 'call', tool: 'knowledge_doc_link', arguments: { path, title } })
   → 知识库条目
+  → 写 html 文件
+  → tools.execute('knowledge', { action: 'call', tool: 'knowledge_artifact_archive', arguments: { path: htmlPath } })
+  → 知识库制品
 ```
 
 新版 dsh-knowledge 只暴露一个 `knowledge` 组合工具（操作用 `action/tool/arguments` 派发）；旧版把 `knowledge_doc_link` 作为独立工具。插件两种都支持，按可见性自动选择。
@@ -168,6 +179,7 @@ defuddle_save
 | `allowPrivateHosts` | `false` | 允许抓 localhost / 内网地址（测试用，默认拒绝） |
 | `allowLocalFiles` | `true` | 允许把本地 HTML 文件当输入 |
 | `useAsyncExtractors` | `false` | 允许 defuddle 站点评分器再请求第三方 API |
+| `saveHtml` | `true` | 保存原始 HTML 并归档进知识库制品库 |
 | `knowledgeLink` | `true` | 保存时是否自动登记知识库 |
 | `knowledgeBaseId` | `""` | 默认知识库 id，空表示 default |
 | `knowledgeTimeoutMs` | `20000` | 知识库登记超时 |

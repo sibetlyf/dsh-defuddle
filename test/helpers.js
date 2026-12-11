@@ -30,6 +30,9 @@ export function fakeTools({ tools = {}, reply, throwOnExecute } = {}) {
         return { isError: true, error: { code: 'UNKNOWN_TOOL', message: `unknown tool "${input.name}"` }, content: [] }
       }
       if (typeof reply === 'function') return reply(input)
+      if (input.arguments?.tool === 'knowledge_artifact_archive') {
+        return { isError: false, value: JSON.stringify({ saved: true, action: 'created', entryId: 'artifact-1', bytes: 128 }), content: [] }
+      }
       return {
         isError: false,
         value: '已登记外链文档：测试页面\nentryId：entry-1\n知识库：default\n源文件：/tmp/x.md',

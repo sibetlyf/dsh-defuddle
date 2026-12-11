@@ -55,11 +55,25 @@ function knowledgeLine(knowledge) {
 /** 保存回执：文件、页面、知识库三段，模型照着念也清楚。 */
 export function saveReceipt(result) {
   const action = { created: '新建', updated: '更新', copied: '另存' }[result.file.action] ?? result.file.action
-  return [
+  const lines = [
     `已保存：${result.file.displayPath ?? result.file.path}（${action}，${formatBytes(result.file.bytes)}）`,
     `《${result.page.title}》— ${pageLine(result.page)}`,
     knowledgeLine(result.knowledge),
-  ].join('\n')
+  ]
+  if (result.htmlFile !== undefined) {
+    const html = result.knowledgeHtml
+    const status = html?.status === 'archived'
+      ? `已入库${html.entryId ? `（entryId ${html.entryId}）` : ''}`
+      : html?.status === 'skipped'
+        ? `未入库（${html.reason ?? '跳过'}）`
+        : html?.status === 'unavailable'
+          ? `未入库（${html.reason ?? '知识库不可用'}）`
+          : html?.status === 'failed'
+            ? `入库失败（${html.reason ?? '未知错误'}）`
+            : '仅本地'
+    lines.push(`HTML 原文：${result.htmlFile.displayPath ?? result.htmlFile.path}（${formatBytes(result.htmlFile.bytes)}，${status}）`)
+  }
+  return lines.join('\n')
 }
 
 const EXTRACT = {
@@ -114,6 +128,7 @@ const SAVE = {
       name: { type: 'string', description: '文件名（不含 .md），省略时用网页标题。' },
       overwrite: { type: 'boolean', description: '同名且 URL 不同时也覆盖，默认 false（另存 -2）。' },
       knowledge: { type: 'boolean', description: '是否登记到 dsh-knowledge，默认 true。' },
+      saveHtml: { type: 'boolean', description: '是否同时保存原始 HTML 并存进知识库制品库，默认 true。' },
       knowledgeBaseId: { type: 'string', description: '指定知识库 id；省略用 default 知识库或插件配置。' },
       tags: { type: 'array', items: { type: 'string' }, description: 'frontmatter 标签，最多 20 个。' },
       language: { type: 'string', description: '偏好语言（BCP 47）。' },
@@ -184,6 +199,7 @@ export function registerTools(ctx, runtime) {
         name: typeof args?.name === 'string' ? args.name.trim() : undefined,
         overwrite: args?.overwrite === true,
         knowledge: args?.knowledge !== false,
+        saveHtml: args?.saveHtml !== false,
         knowledgeBaseId: typeof args?.knowledgeBaseId === 'string' ? args.knowledgeBaseId.trim() : undefined,
         tags: Array.isArray(args?.tags) ? args.tags : [],
         language: typeof args?.language === 'string' ? args.language.trim() : undefined,

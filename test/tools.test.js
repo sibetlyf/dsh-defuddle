@@ -69,11 +69,16 @@ test('defuddle_save 落盘并自动登记知识库', async () => {
 
     assert.match(value.receipt, /已保存/)
     assert.match(value.receipt, /知识库：已登记外链文档/)
-    assert.equal(tools.calls.length, 1)
+    assert.ok(value.htmlFile, '应同时保存 HTML')
+    assert.match(await readFile(value.htmlFile.path, 'utf8'), /<article>/)
+    assert.match(value.receipt, /HTML 原文：/)
+    assert.equal(tools.calls.length, 2)
     assert.equal(tools.calls[0].name, 'knowledge')
     assert.equal(tools.calls[0].arguments.tool, 'knowledge_doc_link')
     assert.equal(tools.calls[0].arguments.arguments.path, value.file.path)
     assert.equal(tools.calls[0].arguments.arguments.title, '把网页变成 Markdown 的三种取舍')
+    assert.equal(tools.calls[1].arguments.tool, 'knowledge_artifact_archive')
+    assert.equal(tools.calls[1].arguments.arguments.path, value.htmlFile.path)
     assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
   } finally {
     await cleanup()

@@ -1,4 +1,5 @@
 // src/runtime.js
+import { writeFile as writeFile2 } from "node:fs/promises";
 import { isAbsolute as isAbsolute2, resolve as resolve2 } from "node:path";
 
 // src/net.js
@@ -606,9 +607,75 @@ async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, 
   }
   return { status: "unavailable", reason: "\u5BBF\u4E3B tools \u670D\u52A1\u4E0D\u652F\u6301\u76F4\u63A5\u8C03\u7528\u5176\u5B83\u63D2\u4EF6\u7684\u5DE5\u5177" };
 }
+var ARCHIVE_TOOL = "knowledge_artifact_archive";
+function decodeArchive(value) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(value ?? ""));
+  } catch {
+    return { status: "failed", reason: String(value ?? "").slice(0, 300) };
+  }
+  if (parsed?.saved === true) {
+    return {
+      status: "archived",
+      ...typeof parsed.entryId === "string" ? { entryId: parsed.entryId } : {},
+      ...typeof parsed.knowledgeBaseId === "string" ? { knowledgeBaseId: parsed.knowledgeBaseId } : {},
+      ...typeof parsed.bytes === "number" ? { bytes: parsed.bytes } : {},
+      action: String(parsed.action ?? "created")
+    };
+  }
+  return { status: "skipped", reason: String(parsed?.reason ?? "\u5F52\u6863\u88AB\u8DF3\u8FC7").slice(0, 300) };
+}
+async function archiveToKnowledge({ tools, exec, filePath, title, timeoutMs = 2e4 }) {
+  if (!tools) return { status: "unavailable", reason: "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709\u53EF\u8C03\u7528\u7684 tools \u670D\u52A1" };
+  if (!exec?.agent) return { status: "unavailable", reason: "\u8C03\u7528\u4E0A\u4E0B\u6587\u91CC\u6CA1\u6709\u4F1A\u8BDD agent" };
+  const args = {
+    path: filePath,
+    ...title && String(title).trim() ? { title: String(title).trim().slice(0, 200) } : {}
+  };
+  if (typeof tools.execute === "function" && typeof tools.get === "function") {
+    const modes = [];
+    if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push("entry");
+    if (visible(tools, ARCHIVE_TOOL, exec.agent)) modes.push("direct");
+    if (!modes.length) modes.push("entry");
+    let lastReason = "";
+    for (const mode of modes) {
+      const attempt = mode === "entry" ? await invoke(tools, exec, ENTRY_TOOL, { action: "call", tool: ARCHIVE_TOOL, arguments: args }, timeoutMs) : await invoke(tools, exec, ARCHIVE_TOOL, args, timeoutMs);
+      if (attempt.ok) return decodeArchive(attempt.value);
+      lastReason = attempt.reason;
+      if (!attempt.unknown) return { status: "failed", reason: attempt.reason };
+    }
+    return { status: "unavailable", reason: `\u77E5\u8BC6\u5E93\u6CA1\u6709\u63D0\u4F9B ${ARCHIVE_TOOL}${lastReason ? `\uFF1A${lastReason}` : ""}` };
+  }
+  if (typeof tools.executable === "function") {
+    const definition = tools.executable(ENTRY_TOOL) ?? tools.executable(ARCHIVE_TOOL);
+    if (!definition) return { status: "unavailable", reason: `\u6CA1\u6709\u627E\u5230 dsh-knowledge \u7684 ${ARCHIVE_TOOL}` };
+    const id = `dsh-defuddle:${randomUUID()}`;
+    const composite = definition.name === ENTRY_TOOL;
+    let batch;
+    try {
+      batch = await tools.execute({
+        calls: [{
+          type: "tool-call",
+          id,
+          name: definition.name,
+          arguments: JSON.stringify(composite ? { action: "call", tool: ARCHIVE_TOOL, arguments: args } : args)
+        }],
+        signal: combineSignal(exec.signal, timeoutMs),
+        ...exec.agent !== void 0 ? { agent: exec.agent } : {}
+      });
+    } catch (error) {
+      return { status: "failed", reason: `HTML \u5F52\u6863\u5931\u8D25\uFF1A${error?.message ?? error}` };
+    }
+    const result = batch?.results?.find((entry) => entry.callId === id)?.result;
+    if (result?.isError) return { status: "failed", reason: String(result?.error?.message ?? "\u5F52\u6863\u5931\u8D25").slice(0, 500) };
+    return decodeArchive(typeof result?.value === "string" ? result.value : textOfContent(result?.content));
+  }
+  return { status: "unavailable", reason: "\u5BBF\u4E3B tools \u670D\u52A1\u4E0D\u652F\u6301\u76F4\u63A5\u8C03\u7528\u5176\u5B83\u63D2\u4EF6\u7684\u5DE5\u5177" };
+}
 
 // src/version.js
-var VERSION = "0.1.1";
+var VERSION = "0.1.2";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -620,6 +687,7 @@ var DEFAULT_CONFIG = {
   allowPrivateHosts: false,
   allowLocalFiles: true,
   useAsyncExtractors: false,
+  saveHtml: true,
   knowledgeLink: true,
   knowledgeBaseId: "",
   knowledgeTimeoutMs: 2e4,
@@ -647,6 +715,7 @@ function normalizeConfig(config = {}) {
     allowPrivateHosts: bool(input.allowPrivateHosts, DEFAULT_CONFIG.allowPrivateHosts),
     allowLocalFiles: bool(input.allowLocalFiles, DEFAULT_CONFIG.allowLocalFiles),
     useAsyncExtractors: bool(input.useAsyncExtractors, DEFAULT_CONFIG.useAsyncExtractors),
+    saveHtml: bool(input.saveHtml, DEFAULT_CONFIG.saveHtml),
     knowledgeLink: bool(input.knowledgeLink, DEFAULT_CONFIG.knowledgeLink),
     knowledgeBaseId: stringOf(input.knowledgeBaseId, DEFAULT_CONFIG.knowledgeBaseId),
     knowledgeTimeoutMs: positiveInt(input.knowledgeTimeoutMs, DEFAULT_CONFIG.knowledgeTimeoutMs, 1e3, 12e4),
@@ -741,6 +810,7 @@ function createRuntime(ctx, config = {}) {
     data.url = page.url;
     data.bytes = page.bytes;
     data.charset = page.charset;
+    data.rawHtml = page.html;
     return data;
   }
   async function save(input, exec) {
@@ -772,6 +842,20 @@ function createRuntime(ctx, config = {}) {
       url: page.url,
       overwrite: input.overwrite === true
     });
+    let htmlFile;
+    let knowledgeHtml = { status: "skipped", reason: "\u672A\u4FDD\u5B58 HTML" };
+    if (input.saveHtml !== false && settings.saveHtml && typeof page.rawHtml === "string" && page.rawHtml.trim()) {
+      const htmlPath = written.path.replace(/\.md$/i, ".html");
+      await writeFile2(htmlPath, page.rawHtml, "utf8");
+      htmlFile = {
+        path: htmlPath,
+        displayPath: displayPath(htmlPath, base),
+        bytes: Buffer.byteLength(page.rawHtml, "utf8")
+      };
+      if (input.knowledge !== false && settings.knowledgeLink) {
+        knowledgeHtml = { status: "pending" };
+      }
+    }
     let knowledge = { status: "skipped", reason: "\u672C\u6B21\u8C03\u7528\u8981\u6C42\u53EA\u5B58\u6587\u4EF6\uFF08knowledge=false\uFF09" };
     if (input.knowledge !== false && settings.knowledgeLink) {
       knowledge = await linkToKnowledge({
@@ -780,6 +864,15 @@ function createRuntime(ctx, config = {}) {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
+        timeoutMs: settings.knowledgeTimeoutMs
+      });
+    }
+    if (knowledgeHtml.status === "pending" && htmlFile !== void 0) {
+      knowledgeHtml = await archiveToKnowledge({
+        tools: toolsServiceOf(ctx),
+        exec,
+        filePath: htmlFile.path,
+        title: `${page.title}\uFF08HTML \u539F\u6587\uFF09`,
         timeoutMs: settings.knowledgeTimeoutMs
       });
     }
@@ -793,6 +886,8 @@ function createRuntime(ctx, config = {}) {
         action: written.action
       },
       knowledge,
+      ...htmlFile === void 0 ? {} : { htmlFile },
+      knowledgeHtml,
       markdownChars: markdown.length,
       preview: preview.text,
       previewTruncated: preview.truncated
@@ -868,11 +963,17 @@ function knowledgeLine(knowledge) {
 }
 function saveReceipt(result) {
   const action = { created: "\u65B0\u5EFA", updated: "\u66F4\u65B0", copied: "\u53E6\u5B58" }[result.file.action] ?? result.file.action;
-  return [
+  const lines = [
     `\u5DF2\u4FDD\u5B58\uFF1A${result.file.displayPath ?? result.file.path}\uFF08${action}\uFF0C${formatBytes(result.file.bytes)}\uFF09`,
     `\u300A${result.page.title}\u300B\u2014 ${pageLine(result.page)}`,
     knowledgeLine(result.knowledge)
-  ].join("\n");
+  ];
+  if (result.htmlFile !== void 0) {
+    const html = result.knowledgeHtml;
+    const status = html?.status === "archived" ? `\u5DF2\u5165\u5E93${html.entryId ? `\uFF08entryId ${html.entryId}\uFF09` : ""}` : html?.status === "skipped" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u8DF3\u8FC7"}\uFF09` : html?.status === "unavailable" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u77E5\u8BC6\u5E93\u4E0D\u53EF\u7528"}\uFF09` : html?.status === "failed" ? `\u5165\u5E93\u5931\u8D25\uFF08${html.reason ?? "\u672A\u77E5\u9519\u8BEF"}\uFF09` : "\u4EC5\u672C\u5730";
+    lines.push(`HTML \u539F\u6587\uFF1A${result.htmlFile.displayPath ?? result.htmlFile.path}\uFF08${formatBytes(result.htmlFile.bytes)}\uFF0C${status}\uFF09`);
+  }
+  return lines.join("\n");
 }
 var EXTRACT = {
   name: "defuddle_extract",
@@ -925,6 +1026,7 @@ var SAVE = {
       name: { type: "string", description: "\u6587\u4EF6\u540D\uFF08\u4E0D\u542B .md\uFF09\uFF0C\u7701\u7565\u65F6\u7528\u7F51\u9875\u6807\u9898\u3002" },
       overwrite: { type: "boolean", description: "\u540C\u540D\u4E14 URL \u4E0D\u540C\u65F6\u4E5F\u8986\u76D6\uFF0C\u9ED8\u8BA4 false\uFF08\u53E6\u5B58 -2\uFF09\u3002" },
       knowledge: { type: "boolean", description: "\u662F\u5426\u767B\u8BB0\u5230 dsh-knowledge\uFF0C\u9ED8\u8BA4 true\u3002" },
+      saveHtml: { type: "boolean", description: "\u662F\u5426\u540C\u65F6\u4FDD\u5B58\u539F\u59CB HTML \u5E76\u5B58\u8FDB\u77E5\u8BC6\u5E93\u5236\u54C1\u5E93\uFF0C\u9ED8\u8BA4 true\u3002" },
       knowledgeBaseId: { type: "string", description: "\u6307\u5B9A\u77E5\u8BC6\u5E93 id\uFF1B\u7701\u7565\u7528 default \u77E5\u8BC6\u5E93\u6216\u63D2\u4EF6\u914D\u7F6E\u3002" },
       tags: { type: "array", items: { type: "string" }, description: "frontmatter \u6807\u7B7E\uFF0C\u6700\u591A 20 \u4E2A\u3002" },
       language: { type: "string", description: "\u504F\u597D\u8BED\u8A00\uFF08BCP 47\uFF09\u3002" },
@@ -988,6 +1090,7 @@ function registerTools(ctx, runtime) {
         name: typeof args?.name === "string" ? args.name.trim() : void 0,
         overwrite: args?.overwrite === true,
         knowledge: args?.knowledge !== false,
+        saveHtml: args?.saveHtml !== false,
         knowledgeBaseId: typeof args?.knowledgeBaseId === "string" ? args.knowledgeBaseId.trim() : void 0,
         tags: Array.isArray(args?.tags) ? args.tags : [],
         language: typeof args?.language === "string" ? args.language.trim() : void 0,
