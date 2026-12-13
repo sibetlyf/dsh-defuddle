@@ -180,7 +180,7 @@ export function createRuntime(ctx, config = {}) {
    * @param {object} input
    * @param {object} exec - 工具执行上下文（agent / token / signal）。
    */
-  async function save(input, exec) {
+  async function save(input, exec, connectors = {}) {
     const source = String(input?.url ?? '').trim()
     if (!source) throw new Error('请提供要保存的链接')
     const base = baseDirFor(exec)
@@ -230,25 +230,27 @@ export function createRuntime(ctx, config = {}) {
 
     let knowledge = { status: 'skipped', reason: '本次调用要求只存文件（knowledge=false）' }
     if (input.knowledge !== false && settings.knowledgeLink) {
-      knowledge = await linkToKnowledge({
-        tools: toolsServiceOf(ctx),
-        exec,
+      const options = {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
         knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs,
-      })
+      }
+      knowledge = connectors.link !== undefined
+        ? await connectors.link(options)
+        : await linkToKnowledge({ tools: toolsServiceOf(ctx), exec, ...options })
     }
     if (knowledgeHtml.status === 'pending' && htmlFile !== undefined) {
-      knowledgeHtml = await archiveToKnowledge({
-        tools: toolsServiceOf(ctx),
-        exec,
+      const options = {
         filePath: htmlFile.path,
         title: `${page.title}（HTML 原文）`,
         knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs,
-      })
+      }
+      knowledgeHtml = connectors.archive !== undefined
+        ? await connectors.archive(options)
+        : await archiveToKnowledge({ tools: toolsServiceOf(ctx), exec, ...options })
     }
 
     const preview = previewOf(markdown, Math.min(1200, Math.max(280, Number(input.previewChars) || 600)))

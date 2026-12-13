@@ -131,6 +131,35 @@ HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html�
 
 知识库默认只有一条 Markdown 记录；开启 `saveHtml` 后才追加逐字节的 HTML 原文快照。
 
+## 直接保存接口（不经 Agent）
+
+插件在本机 DSH 端口上注册了一个 HTTP 接口，抓取、落盘、写入知识库一条龙，不经过模型：
+
+```powershell
+curl.exe -X POST http://127.0.0.1:3080/defuddle-api/save `
+  -H "content-type: application/json" `
+  -d '{"url":"https://example.com/article","knowledgeBaseName":"网页抓取"}'
+```
+
+参数：
+
+| 字段 | 说明 |
+| --- | --- |
+| `url` | 必填，http(s) 链接或本地 HTML 路径 |
+| `path` / `name` | 可选，保存目录 / 文件名 |
+| `knowledge` | 默认 true；false 只存文件 |
+| `knowledgeBaseName` | 目标知识库名，缺省用插件配置 |
+| `saveHtml` | 默认 false；true 时额外保存 HTML |
+| `tags` | frontmatter 标签数组 |
+
+返回 `{ ok, file, page, knowledge, ... }`，其中 `knowledge.entryId` 是知识库条目 id。健康检查：
+
+```powershell
+curl.exe http://127.0.0.1:3080/defuddle-api/health
+```
+
+接口只接受本机回环请求（`127.0.0.1`/`::1`），不会暴露到局域网。
+
 ## 与 dsh-knowledge 的联动
 
 不是复制数据库、也不 import 知识库内部模块，而是走宿主公共的 `tools` 服务调用知识库操作：

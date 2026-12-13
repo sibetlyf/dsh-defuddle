@@ -676,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.5";
+var VERSION = "0.1.6";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -816,7 +816,7 @@ function createRuntime(ctx, config = {}) {
     data.rawHtml = page.html;
     return data;
   }
-  async function save(input, exec) {
+  async function save(input, exec, connectors = {}) {
     const source = String(input?.url ?? "").trim();
     if (!source) throw new Error("\u8BF7\u63D0\u4F9B\u8981\u4FDD\u5B58\u7684\u94FE\u63A5");
     const base = baseDirFor(exec);
@@ -862,25 +862,23 @@ function createRuntime(ctx, config = {}) {
     }
     let knowledge = { status: "skipped", reason: "\u672C\u6B21\u8C03\u7528\u8981\u6C42\u53EA\u5B58\u6587\u4EF6\uFF08knowledge=false\uFF09" };
     if (input.knowledge !== false && settings.knowledgeLink) {
-      knowledge = await linkToKnowledge({
-        tools: toolsServiceOf(ctx),
-        exec,
+      const options = {
         filePath: written.path,
         title: page.title,
         knowledgeBaseId: input.knowledgeBaseId || settings.knowledgeBaseId,
         knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs
-      });
+      };
+      knowledge = connectors.link !== void 0 ? await connectors.link(options) : await linkToKnowledge({ tools: toolsServiceOf(ctx), exec, ...options });
     }
     if (knowledgeHtml.status === "pending" && htmlFile !== void 0) {
-      knowledgeHtml = await archiveToKnowledge({
-        tools: toolsServiceOf(ctx),
-        exec,
+      const options = {
         filePath: htmlFile.path,
         title: `${page.title}\uFF08HTML \u539F\u6587\uFF09`,
         knowledgeBaseName: input.knowledgeBaseName || settings.knowledgeBaseName,
         timeoutMs: settings.knowledgeTimeoutMs
-      });
+      };
+      knowledgeHtml = connectors.archive !== void 0 ? await connectors.archive(options) : await archiveToKnowledge({ tools: toolsServiceOf(ctx), exec, ...options });
     }
     const preview = previewOf(markdown, Math.min(1200, Math.max(280, Number(input.previewChars) || 600)));
     return {
@@ -900,6 +898,135 @@ function createRuntime(ctx, config = {}) {
     };
   }
   return { config: settings, baseDir, baseDirFor, extract, save };
+}
+
+// src/http-api.js
+import { randomUUID as randomUUID2 } from "node:crypto";
+var CLIENT_HEADERS = { "x-dsh-knowledge-client": "management-web", accept: "application/json" };
+function json(res, status, body) {
+  res.statusCode = status;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("cache-control", "no-store");
+  res.end(JSON.stringify(body));
+}
+async function readJson(req, limit = 1e6) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > limit) throw new Error("\u8BF7\u6C42\u4F53\u8FC7\u5927");
+    chunks.push(chunk);
+  }
+  if (!chunks.length) return {};
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+function isLoopback(req) {
+  const address = req.socket?.remoteAddress ?? "";
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+function originOf(req) {
+  const host = req.headers.host;
+  return typeof host === "string" && host.length > 0 ? `http://${host}` : "http://127.0.0.1";
+}
+function createKnowledgeClient(origin, timeoutMs = 2e4) {
+  const base = `${origin}/knowledge-local/v1`;
+  const call = async (path, init = {}) => {
+    const response = await fetch(`${base}/${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { ...CLIENT_HEADERS, ...init.body === void 0 ? {} : { "content-type": "application/json" }, ...init.headers ?? {} }
+    });
+    const text = await response.text();
+    let payload;
+    try {
+      payload = text ? JSON.parse(text) : void 0;
+    } catch {
+      payload = text;
+    }
+    if (!response.ok) throw new Error(typeof payload?.error === "string" ? payload.error : `knowledge API ${response.status}`);
+    return payload;
+  };
+  const resolveBaseId = async (name2) => {
+    if (!name2) return void 0;
+    const bases = await call("knowledge-bases");
+    const found = Array.isArray(bases) ? bases.find((base2) => base2.name === name2 && base2.status === "active") : void 0;
+    if (found !== void 0) return found.id;
+    const created = await call("knowledge-bases", {
+      method: "POST",
+      body: JSON.stringify({ draft: {
+        name: name2,
+        description: "\u7F51\u9875\u6293\u53D6\uFF1AMarkdown \u6B63\u6587\u4E0E\u539F\u59CB HTML\u3002",
+        defaultTags: ["web-clip"],
+        extractionInstructions: "",
+        writebackPolicy: "conservative"
+      } })
+    });
+    return created?.id;
+  };
+  return {
+    async link({ filePath, title, knowledgeBaseId, knowledgeBaseName }) {
+      const baseId = knowledgeBaseId || await resolveBaseId(knowledgeBaseName);
+      const result = await call("doc-link", {
+        method: "POST",
+        body: JSON.stringify({
+          path: filePath,
+          ...title ? { title } : {},
+          ...baseId ? { knowledgeBaseId: baseId } : {}
+        })
+      });
+      return {
+        status: "linked",
+        entryId: result?.entryId,
+        knowledgeBase: result?.knowledgeBaseId ?? baseId,
+        title: result?.title ?? title,
+        text: `\u5DF2${result?.refreshed ? "\u5237\u65B0" : "\u767B\u8BB0"}\u5916\u94FE\u6587\u6863\uFF1A${result?.title ?? title}`
+      };
+    },
+    async archive() {
+      return { status: "unavailable", reason: "\u76F4\u63A5\u63A5\u53E3\u6682\u4E0D\u652F\u6301 HTML \u5236\u54C1\u5F52\u6863\uFF0C\u8BF7\u7528 saveHtml:false" };
+    }
+  };
+}
+function registerHttp(scope, runtime) {
+  const webServer = scope.webServer ?? scope.get?.("webServer");
+  if (typeof webServer?.register !== "function") return () => {
+  };
+  return webServer.register({
+    kind: "prefix",
+    path: "/defuddle-api",
+    handler: async (req, res) => {
+      if (!isLoopback(req)) return json(res, 403, { ok: false, error: "\u53EA\u63A5\u53D7\u672C\u673A\u8BF7\u6C42" });
+      const url = new URL(req.url ?? "/", "http://localhost");
+      if (req.method === "GET" && url.pathname === "/defuddle-api/health") {
+        return json(res, 200, { ok: true, outputDir: runtime.config.outputDir });
+      }
+      if (req.method !== "POST" || url.pathname !== "/defuddle-api/save") {
+        return json(res, 404, { ok: false, error: "not found" });
+      }
+      try {
+        const body = await readJson(req);
+        if (typeof body.url !== "string" || !body.url.trim()) return json(res, 400, { ok: false, error: "url is required" });
+        const knowledge = createKnowledgeClient(originOf(req), runtime.config.knowledgeTimeoutMs);
+        const result = await runtime.save({
+          url: body.url.trim(),
+          path: typeof body.path === "string" ? body.path : void 0,
+          name: typeof body.name === "string" ? body.name : void 0,
+          tags: Array.isArray(body.tags) ? body.tags : [],
+          knowledge: body.knowledge !== false,
+          saveHtml: body.saveHtml === true,
+          knowledgeBaseId: typeof body.knowledgeBaseId === "string" ? body.knowledgeBaseId : void 0,
+          knowledgeBaseName: typeof body.knowledgeBaseName === "string" ? body.knowledgeBaseName : void 0,
+          previewChars: body.previewChars
+        }, void 0, {
+          link: (options) => knowledge.link(options),
+          archive: (options) => knowledge.archive(options)
+        });
+        return json(res, 200, { ok: true, requestId: randomUUID2(), ...result });
+      } catch (error) {
+        return json(res, 500, { ok: false, error: String(error?.message ?? error).slice(0, 500) });
+      }
+    }
+  });
 }
 
 // src/json.js
@@ -1127,6 +1254,11 @@ function apply(ctx, config = {}) {
   const runtime = createRuntime(ctx, config);
   ctx.logger?.info?.(`dsh-defuddle v${VERSION} \u5DF2\u52A0\u8F7D\uFF1A\u8F93\u51FA\u76EE\u5F55 ${runtime.config.outputDir}`);
   ctx.effect(() => registerTools(ctx, runtime), "dsh-defuddle: agent tools");
+  if (typeof ctx.inject === "function") {
+    ctx.inject(["webServer"], (scope) => {
+      scope.effect(() => registerHttp(scope, runtime), "dsh-defuddle: http api");
+    });
+  }
 }
 export {
   apply,
