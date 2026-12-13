@@ -1,9 +1,16 @@
 // 不走 Agent 的直接保存接口：POST /defuddle-api/save
 // 只监听本机回环请求；抓取/落盘复用 runtime，知识库联动走本机 knowledge HTTP API，
 // 因此不经过模型，也不消耗一次对话轮次。
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { resolve, sep } from 'node:path'
+import { promisify } from 'node:util'
+
+const run = promisify(execFile)
 
 const CLIENT_HEADERS = { 'x-dsh-knowledge-client': 'management-web', accept: 'application/json' }
+const clipboardCache = { at: 0, text: '' }
 
 function json(res, status, body) {
   res.statusCode = status
@@ -115,6 +122,32 @@ export function registerHttp(scope, runtime) {
       const url = new URL(req.url ?? '/', 'http://localhost')
       if (req.method === 'GET' && url.pathname === '/defuddle-api/health') {
         return json(res, 200, { ok: true, outputDir: runtime.config.outputDir })
+      }
+      if (req.method === 'GET' && url.pathname === '/defuddle-api/clipboard') {
+        if (Date.now() - clipboardCache.at < 2_000) return json(res, 200, { ok: true, text: clipboardCache.text })
+        try {
+          const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard -Raw'], { timeout: 3_000, windowsHide: true })
+          clipboardCache.at = Date.now()
+          clipboardCache.text = String(stdout ?? '').slice(0, 20_000)
+          return json(res, 200, { ok: true, text: clipboardCache.text })
+        } catch (error) {
+          return json(res, 200, { ok: false, text: '', error: String(error?.message ?? error).slice(0, 200) })
+        }
+      }
+      if (req.method === 'GET' && url.pathname === '/defuddle-api/file') {
+        const target = resolve(url.searchParams.get('path') ?? '')
+        const root = resolve(runtime.baseDir, runtime.config.outputDir)
+        if (target !== root && !target.startsWith(root + sep)) return json(res, 403, { ok: false, error: '只允许读取剪辑目录内的文件' })
+        try {
+          const bytes = await readFile(target)
+          res.statusCode = 200
+          res.setHeader('content-type', 'application/octet-stream')
+          res.setHeader('cache-control', 'no-store')
+          res.end(bytes)
+          return
+        } catch {
+          return json(res, 404, { ok: false, error: '文件不存在' })
+        }
       }
       if (req.method !== 'POST' || url.pathname !== '/defuddle-api/save') {
         return json(res, 404, { ok: false, error: 'not found' })

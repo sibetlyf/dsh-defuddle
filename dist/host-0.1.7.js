@@ -676,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.6";
+var VERSION = "0.1.7";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -901,8 +901,14 @@ function createRuntime(ctx, config = {}) {
 }
 
 // src/http-api.js
+import { execFile } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
+import { readFile as readFile3 } from "node:fs/promises";
+import { resolve as resolve3, sep as sep2 } from "node:path";
+import { promisify } from "node:util";
+var run = promisify(execFile);
 var CLIENT_HEADERS = { "x-dsh-knowledge-client": "management-web", accept: "application/json" };
+var clipboardCache = { at: 0, text: "" };
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
@@ -999,6 +1005,32 @@ function registerHttp(scope, runtime) {
       const url = new URL(req.url ?? "/", "http://localhost");
       if (req.method === "GET" && url.pathname === "/defuddle-api/health") {
         return json(res, 200, { ok: true, outputDir: runtime.config.outputDir });
+      }
+      if (req.method === "GET" && url.pathname === "/defuddle-api/clipboard") {
+        if (Date.now() - clipboardCache.at < 2e3) return json(res, 200, { ok: true, text: clipboardCache.text });
+        try {
+          const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"], { timeout: 3e3, windowsHide: true });
+          clipboardCache.at = Date.now();
+          clipboardCache.text = String(stdout ?? "").slice(0, 2e4);
+          return json(res, 200, { ok: true, text: clipboardCache.text });
+        } catch (error) {
+          return json(res, 200, { ok: false, text: "", error: String(error?.message ?? error).slice(0, 200) });
+        }
+      }
+      if (req.method === "GET" && url.pathname === "/defuddle-api/file") {
+        const target = resolve3(url.searchParams.get("path") ?? "");
+        const root = resolve3(runtime.baseDir, runtime.config.outputDir);
+        if (target !== root && !target.startsWith(root + sep2)) return json(res, 403, { ok: false, error: "\u53EA\u5141\u8BB8\u8BFB\u53D6\u526A\u8F91\u76EE\u5F55\u5185\u7684\u6587\u4EF6" });
+        try {
+          const bytes = await readFile3(target);
+          res.statusCode = 200;
+          res.setHeader("content-type", "application/octet-stream");
+          res.setHeader("cache-control", "no-store");
+          res.end(bytes);
+          return;
+        } catch {
+          return json(res, 404, { ok: false, error: "\u6587\u4EF6\u4E0D\u5B58\u5728" });
+        }
       }
       if (req.method !== "POST" || url.pathname !== "/defuddle-api/save") {
         return json(res, 404, { ok: false, error: "not found" });
