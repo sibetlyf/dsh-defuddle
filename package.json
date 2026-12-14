@@ -6,7 +6,7 @@
   "main": "dist/host-0.1.7.js",
   "exports": {
     ".": "./dist/host-0.1.7.js",
-    "./client": "./client/index.js",
+    "./client": "./client/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -24,7 +24,7 @@
     "dsh": ">=0.2.1-alpha.1 <0.3.0"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/build-client.mjs",
     "test": "node --test test",
     "smoke": "node scripts/smoke.mjs",
     "prepublishOnly": "npm run build && npm test"
