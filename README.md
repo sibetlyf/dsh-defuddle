@@ -142,7 +142,8 @@ HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html�
 
 - 剪贴板由 Host 端 `Get-Clipboard` 读取（Web 端 `navigator.clipboard` 需要用户手势/权限，不可靠），浏览器只轮询本机接口；
 - 只在窗口聚焦、且页面上存在可见的 `contenteditable` 输入框时检测；
-- 同一链接只提示一次；卡片可关闭，不阻塞对话。
+- 同一链接只提示一次；卡片可关闭，不阻塞对话；
+- **开关**：设置 → `网页剪贴板` → “剪贴板链接检测”，即时读写 `/defuddle-api/settings`（存于 `~/.dsh/defuddle/settings.json`），关闭后不再轮询剪贴板，无需重启。
 
 > 附件依赖输入框对文件粘贴的处理；如果某个版本不接受程序化粘贴，文件仍会保存到 `网页抓取/`，卡片会显示已保存状态。
 

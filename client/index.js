@@ -1,8 +1,10 @@
-// dsh-defuddle client half: watch the system clipboard through the host endpoint.
-// When the window is focused and a session composer exists, a newly copied URL
-// raises a small confirm card; confirming saves the page without the agent and
-// drops the resulting Markdown into the composer as an attachment.
+// dsh-defuddle client half: clipboard URL watcher + a settings switch.
+// The host reads the Windows clipboard; this half polls the local endpoint only
+// while the page is focused with a visible composer.
+import React from 'react'
+
 export const name = 'dsh-defuddle'
+export const inject = ['slots']
 
 const POLL_MS = 4_000
 const URL_RE = /https?:\/\/[^\s"'<>）)】]+/i
@@ -54,64 +56,108 @@ function renderPrompt(url, onSave, onDismiss) {
   root.append(title, text, actions)
 }
 
-function messageOf(error) {
-  return String(error?.message ?? error).slice(0, 120)
+function showError(label, error) {
+  const root = toastOf()
+  const line = document.createElement('div')
+  line.textContent = `${label}：${String(error?.message ?? error).slice(0, 120)}`
+  line.style.cssText = 'color:#c0392b;margin-top:8px'
+  root.append(line)
+}
+
+async function attachFile(path) {
+  const composer = activeComposer()
+  if (composer === undefined) return false
+  const response = await fetch(`/defuddle-api/file?path=${encodeURIComponent(path)}`, { cache: 'no-store' })
+  if (!response.ok) return false
+  const blob = await response.blob()
+  const fileName = String(path).split(/[\\/]/u).pop() || 'clip.md'
+  const file = new File([blob], fileName, { type: 'text/markdown' })
+  const data = new DataTransfer()
+  data.items.add(file)
+  composer.focus()
+  composer.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  return true
+}
+
+async function saveUrl(url, button) {
+  const response = await fetch('/defuddle-api/save', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
+  const payload = await response.json()
+  if (!response.ok || payload?.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
+  const attached = payload?.file?.path ? await attachFile(payload.file.path) : false
+  button.textContent = attached ? '已添加附件' : '已保存到网页抓取'
+  setTimeout(() => toastOf().remove(), 1_800)
+}
+
+function SettingsSection() {
+  const [enabled, setEnabled] = React.useState(true)
+  const [busy, setBusy] = React.useState(false)
+  React.useEffect(() => {
+    let live = true
+    fetch('/defuddle-api/settings', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(payload => { if (live) setEnabled(payload?.settings?.clipboardWatch !== false) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
+  const toggle = async () => {
+    if (busy) return
+    const next = !enabled
+    setBusy(true)
+    setEnabled(next)
+    try {
+      await fetch('/defuddle-api/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clipboardWatch: next }),
+      })
+    } catch {
+      setEnabled(!next)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return React.createElement('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '4px 0' } },
+    React.createElement('div', null,
+      React.createElement('div', { style: { fontWeight: 600 } }, '剪贴板链接检测'),
+      React.createElement('div', { style: { opacity: 0.65, fontSize: 12, marginTop: 2 } }, '复制网页链接后，在会话里弹出抓取确认；关闭后不再检测。'),
+    ),
+    React.createElement('button', {
+      type: 'button',
+      onClick: toggle,
+      disabled: busy,
+      style: {
+        minWidth: 72, padding: '5px 12px', borderRadius: 8, cursor: 'pointer',
+        border: '1px solid var(--dsw-alias-border-l2,#dfe3eb)',
+        background: enabled ? '#4f5fe7' : 'transparent',
+        color: enabled ? '#fff' : 'inherit', fontWeight: 600,
+      },
+    }, enabled ? '已开启' : '已关闭'),
+  )
 }
 
 export function apply(ctx) {
   if (typeof window === 'undefined') return
   let lastClipboard = ''
   let lastPrompted = ''
+  let enabled = true
   let timer
-  let stopped = false
-
-  const showError = (label, error) => {
-    const root = toastOf()
-    const line = document.createElement('div')
-    line.textContent = `${label}：${messageOf(error)}`
-    line.style.cssText = 'color:#c0392b;margin-top:8px'
-    root.append(line)
-  }
-
-  const attachFile = async (path) => {
-    const composer = activeComposer()
-    if (composer === undefined) return false
-    const response = await fetch(`/defuddle-api/file?path=${encodeURIComponent(path)}`, { cache: 'no-store' })
-    if (!response.ok) return false
-    const blob = await response.blob()
-    const fileName = String(path).split(/[\\/]/u).pop() || 'clip.md'
-    const file = new File([blob], fileName, { type: 'text/markdown' })
-    const data = new DataTransfer()
-    data.items.add(file)
-    composer.focus()
-    composer.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-    return true
-  }
-
-  const save = async (url, button) => {
-    const response = await fetch('/defuddle-api/save', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url }),
-    })
-    const payload = await response.json()
-    if (!response.ok || payload?.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
-    const attached = payload?.file?.path ? await attachFile(payload.file.path) : false
-    button.textContent = attached ? '已添加附件' : '已保存到网页抓取'
-    setTimeout(() => toastOf().remove(), 1_800)
-  }
 
   const check = async () => {
-    if (stopped || document.hidden || !document.hasFocus() || activeComposer() === undefined) return
-    let text = ''
+    if (!enabled || document.hidden || !document.hasFocus() || activeComposer() === undefined) return
+    let payload
     try {
       const response = await fetch('/defuddle-api/clipboard', { cache: 'no-store' })
       if (!response.ok) return
-      const payload = await response.json()
-      text = typeof payload?.text === 'string' ? payload.text : ''
+      payload = await response.json()
     } catch {
       return
     }
+    if (payload?.enabled === false) { enabled = false; return }
+    const text = typeof payload?.text === 'string' ? payload.text : ''
     if (!text.trim() || text === lastClipboard) return
     lastClipboard = text
     const url = URL_RE.exec(text)?.[0]
@@ -119,7 +165,7 @@ export function apply(ctx) {
     lastPrompted = url
     renderPrompt(url, async (button) => {
       try {
-        await save(url, button)
+        await saveUrl(url, button)
       } catch (error) {
         button.disabled = false
         button.textContent = '重试'
@@ -129,8 +175,17 @@ export function apply(ctx) {
   }
 
   timer = window.setInterval(() => { void check() }, POLL_MS)
+
+  if (typeof ctx?.slots?.inject === 'function') {
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section',
+      id: 'defuddle-clipboard',
+      order: 60,
+      label: () => '网页剪贴板',
+    }, SettingsSection))
+  }
+
   const dispose = () => {
-    stopped = true
     window.clearInterval(timer)
     document.getElementById('defuddle-clip-toast')?.remove()
   }

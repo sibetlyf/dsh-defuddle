@@ -676,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.7";
+var VERSION = "0.1.8";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -903,9 +903,35 @@ function createRuntime(ctx, config = {}) {
 // src/http-api.js
 import { execFile } from "node:child_process";
 import { randomUUID as randomUUID2 } from "node:crypto";
-import { readFile as readFile3 } from "node:fs/promises";
+import { readFile as readFile4 } from "node:fs/promises";
 import { resolve as resolve3, sep as sep2 } from "node:path";
 import { promisify } from "node:util";
+
+// src/settings.js
+import { mkdir as mkdir2, readFile as readFile3, writeFile as writeFile3 } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname as dirname2, join as join2 } from "node:path";
+var HOME = process.env.DSH_HOME ?? join2(homedir(), ".dsh");
+var FILE = join2(HOME, "defuddle", "settings.json");
+var DEFAULTS = { clipboardWatch: true };
+async function readSettings() {
+  try {
+    const parsed = JSON.parse(await readFile3(FILE, "utf8"));
+    return { ...DEFAULTS, ...parsed && typeof parsed === "object" ? parsed : {} };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+async function writeSettings(patch) {
+  const current = await readSettings();
+  const next = { ...current, ...patch && typeof patch === "object" ? patch : {} };
+  await mkdir2(dirname2(FILE), { recursive: true });
+  await writeFile3(FILE, `${JSON.stringify(next, null, 2)}
+`, "utf8");
+  return next;
+}
+
+// src/http-api.js
 var run = promisify(execFile);
 var CLIENT_HEADERS = { "x-dsh-knowledge-client": "management-web", accept: "application/json" };
 var clipboardCache = { at: 0, text: "" };
@@ -1006,15 +1032,29 @@ function registerHttp(scope, runtime) {
       if (req.method === "GET" && url.pathname === "/defuddle-api/health") {
         return json(res, 200, { ok: true, outputDir: runtime.config.outputDir });
       }
+      if (req.method === "GET" && url.pathname === "/defuddle-api/settings") {
+        return json(res, 200, { ok: true, settings: await readSettings() });
+      }
+      if (req.method === "POST" && url.pathname === "/defuddle-api/settings") {
+        try {
+          const body = await readJson(req);
+          const settings = await writeSettings(typeof body?.clipboardWatch === "boolean" ? { clipboardWatch: body.clipboardWatch } : {});
+          return json(res, 200, { ok: true, settings });
+        } catch (error) {
+          return json(res, 400, { ok: false, error: String(error?.message ?? error).slice(0, 200) });
+        }
+      }
       if (req.method === "GET" && url.pathname === "/defuddle-api/clipboard") {
-        if (Date.now() - clipboardCache.at < 2e3) return json(res, 200, { ok: true, text: clipboardCache.text });
+        const settings = await readSettings();
+        if (settings.clipboardWatch !== true) return json(res, 200, { ok: true, enabled: false, text: "" });
+        if (Date.now() - clipboardCache.at < 2e3) return json(res, 200, { ok: true, enabled: true, text: clipboardCache.text });
         try {
           const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"], { timeout: 3e3, windowsHide: true });
           clipboardCache.at = Date.now();
           clipboardCache.text = String(stdout ?? "").slice(0, 2e4);
-          return json(res, 200, { ok: true, text: clipboardCache.text });
+          return json(res, 200, { ok: true, enabled: true, text: clipboardCache.text });
         } catch (error) {
-          return json(res, 200, { ok: false, text: "", error: String(error?.message ?? error).slice(0, 200) });
+          return json(res, 200, { ok: false, enabled: true, text: "", error: String(error?.message ?? error).slice(0, 200) });
         }
       }
       if (req.method === "GET" && url.pathname === "/defuddle-api/file") {
@@ -1022,7 +1062,7 @@ function registerHttp(scope, runtime) {
         const root = resolve3(runtime.baseDir, runtime.config.outputDir);
         if (target !== root && !target.startsWith(root + sep2)) return json(res, 403, { ok: false, error: "\u53EA\u5141\u8BB8\u8BFB\u53D6\u526A\u8F91\u76EE\u5F55\u5185\u7684\u6587\u4EF6" });
         try {
-          const bytes = await readFile3(target);
+          const bytes = await readFile4(target);
           res.statusCode = 200;
           res.setHeader("content-type", "application/octet-stream");
           res.setHeader("cache-control", "no-store");

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
+import { readSettings, writeSettings } from './settings.js'
 
 const run = promisify(execFile)
 
@@ -123,15 +124,29 @@ export function registerHttp(scope, runtime) {
       if (req.method === 'GET' && url.pathname === '/defuddle-api/health') {
         return json(res, 200, { ok: true, outputDir: runtime.config.outputDir })
       }
+      if (req.method === 'GET' && url.pathname === '/defuddle-api/settings') {
+        return json(res, 200, { ok: true, settings: await readSettings() })
+      }
+      if (req.method === 'POST' && url.pathname === '/defuddle-api/settings') {
+        try {
+          const body = await readJson(req)
+          const settings = await writeSettings(typeof body?.clipboardWatch === 'boolean' ? { clipboardWatch: body.clipboardWatch } : {})
+          return json(res, 200, { ok: true, settings })
+        } catch (error) {
+          return json(res, 400, { ok: false, error: String(error?.message ?? error).slice(0, 200) })
+        }
+      }
       if (req.method === 'GET' && url.pathname === '/defuddle-api/clipboard') {
-        if (Date.now() - clipboardCache.at < 2_000) return json(res, 200, { ok: true, text: clipboardCache.text })
+        const settings = await readSettings()
+        if (settings.clipboardWatch !== true) return json(res, 200, { ok: true, enabled: false, text: '' })
+        if (Date.now() - clipboardCache.at < 2_000) return json(res, 200, { ok: true, enabled: true, text: clipboardCache.text })
         try {
           const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard -Raw'], { timeout: 3_000, windowsHide: true })
           clipboardCache.at = Date.now()
           clipboardCache.text = String(stdout ?? '').slice(0, 20_000)
-          return json(res, 200, { ok: true, text: clipboardCache.text })
+          return json(res, 200, { ok: true, enabled: true, text: clipboardCache.text })
         } catch (error) {
-          return json(res, 200, { ok: false, text: '', error: String(error?.message ?? error).slice(0, 200) })
+          return json(res, 200, { ok: false, enabled: true, text: '', error: String(error?.message ?? error).slice(0, 200) })
         }
       }
       if (req.method === 'GET' && url.pathname === '/defuddle-api/file') {
