@@ -8,6 +8,27 @@ export const inject = ['slots']
 
 const POLL_MS = 4_000
 const URL_RE = /https?:\/\/[^\s"'<>）)】]+/i
+const DISMISSED_KEY = 'defuddle:dismissedUrls'
+
+function dismissedUrls() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DISMISSED_KEY) || '[]')
+    return new Set(Array.isArray(parsed) ? parsed.filter(item => typeof item === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function dismissUrl(url) {
+  try {
+    const urls = dismissedUrls()
+    urls.add(url)
+    const list = [...urls].slice(-300)
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(list))
+  } catch {
+    // localStorage unavailable: the in-page lastPrompted guard still applies.
+  }
+}
 
 function activeComposer() {
   const nodes = [...document.querySelectorAll('[contenteditable="true"]')]
@@ -161,7 +182,7 @@ export function apply(ctx) {
     if (!text.trim() || text === lastClipboard) return
     lastClipboard = text
     const url = URL_RE.exec(text)?.[0]
-    if (url === undefined || url === lastPrompted) return
+    if (url === undefined || url === lastPrompted || dismissedUrls().has(url)) return
     lastPrompted = url
     renderPrompt(url, async (button) => {
       try {
@@ -171,7 +192,7 @@ export function apply(ctx) {
         button.textContent = '重试'
         showError('抓取失败', error)
       }
-    }, () => {})
+    }, () => { dismissUrl(url) })
   }
 
   timer = window.setInterval(() => { void check() }, POLL_MS)
