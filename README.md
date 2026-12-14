@@ -44,7 +44,7 @@ dsh plugin --profile web add dsh-defuddle
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.1` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`。
+`dsh-defuddle@0.1.8` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.8）。
 
 ```powershell
 dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -251,13 +251,14 @@ defuddle_save
 
 ```powershell
 npm install
-npm run build            # src → dist/host.js（已随仓库提交，改源码后需要重新构建）
-npm test                 # 57 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
-node scripts/smoke.mjs https://stephango.com/saw https://en.wikipedia.org/wiki/Markdown
+npm run build            # src → dist/host.js + client/client.js（均已提交，改源码后必须重新构建）
+npm test                 # 58 个用例：抽取、编码、命名、落盘、知识库桥接、工具注册
 
-# 发布到团队 registry
-npm publish --registry=http://36.138.53.195:4873/
+# 每次改完版本，发布到团队 registry（moma）并核对 latest
+npm run release
 ```
+
+`release` 会依次执行 `build → test → npm publish --registry http://36.138.53.195:4873/ → 回读版本`，失败会停在对应步骤。**版本号更新后必须跑一次，确认 dist-tags.latest 指向新版本。**
 
 目录：
 

@@ -29,6 +29,7 @@
     "build": "node scripts/build.mjs && node scripts/build-client.mjs",
     "test": "node --test test",
     "smoke": "node scripts/smoke.mjs",
+    "release": "npm run build && npm test && npm publish --registry http://36.138.53.195:4873/ && npm view dsh-defuddle version --registry http://36.138.53.195:4873/",
     "prepublishOnly": "npm run build && npm test"
   },
   "files": [
