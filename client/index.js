@@ -72,7 +72,7 @@ function renderPrompt(url, onSave, onDismiss) {
   const saveButton = document.createElement('button')
   saveButton.textContent = '抓取并添加附件'
   saveButton.style.cssText = 'padding:5px 10px;border-radius:8px;border:0;background:#4f5fe7;color:#fff;cursor:pointer;font-weight:600'
-  saveButton.onclick = () => { saveButton.disabled = true; saveButton.textContent = '抓取中…'; void onSave(saveButton) }
+  saveButton.onclick = () => { root.remove(); void onSave() }
   actions.append(cancel, saveButton)
   root.append(title, text, actions)
 }
@@ -141,7 +141,24 @@ async function attachFile(path) {
   return true
 }
 
-async function saveUrl(url, button) {
+function renderSaved(filePath, attached) {
+  const root = toastOf()
+  root.replaceChildren()
+  const line = document.createElement('div')
+  line.textContent = attached ? '抓取完成，已添加为附件' : '抓取完成，已保存到网页抓取'
+  line.style.cssText = 'font-weight:600'
+  root.append(line)
+  if (attached) {
+    const view = document.createElement('button')
+    view.textContent = '查看'
+    view.style.cssText = 'margin-top:8px;padding:5px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);background:transparent;color:inherit;cursor:pointer'
+    view.onclick = () => showPreview(String(filePath).split(/[\\/]/u).pop() || 'clip.md')
+    root.append(view)
+  }
+  setTimeout(() => root.remove(), 6_000)
+}
+
+async function saveUrl(url) {
   const response = await fetch('/defuddle-api/save', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -150,17 +167,7 @@ async function saveUrl(url, button) {
   const payload = await response.json()
   if (!response.ok || payload?.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
   const attached = payload?.file?.path ? await attachFile(payload.file.path) : false
-  button.textContent = attached ? '已添加附件' : '已保存到网页抓取'
-  if (attached) {
-    const view = document.createElement('button')
-    view.textContent = '查看'
-    view.style.cssText = 'padding:5px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);background:transparent;color:inherit;cursor:pointer'
-    view.onclick = () => showPreview(String(payload.file.path).split(/[\\/]/u).pop() || 'clip.md')
-    button.after(view)
-    setTimeout(() => toastOf().remove(), 8_000)
-    return
-  }
-  setTimeout(() => toastOf().remove(), 1_800)
+  renderSaved(payload?.file?.path, attached)
 }
 
 function SettingsSection() {
@@ -234,13 +241,12 @@ export function apply(ctx) {
     const url = URL_RE.exec(text)?.[0]
     if (url === undefined || url === lastPrompted || dismissedUrls().has(url)) return
     lastPrompted = url
-    renderPrompt(url, async (button) => {
+    renderPrompt(url, async () => {
       try {
-        await saveUrl(url, button)
+        await saveUrl(url)
       } catch (error) {
-        button.disabled = false
-        button.textContent = '重试'
         showError('抓取失败', error)
+        setTimeout(() => document.getElementById('defuddle-clip-toast')?.remove(), 6_000)
       }
     }, () => { dismissUrl(url) })
   }
