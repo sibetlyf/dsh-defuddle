@@ -85,6 +85,46 @@ function showError(label, error) {
   root.append(line)
 }
 
+const knownFiles = new Map()
+
+function closePreview() {
+  document.getElementById('defuddle-preview')?.remove()
+  document.removeEventListener('keydown', onPreviewKey)
+}
+
+function onPreviewKey(event) {
+  if (event.key === 'Escape') closePreview()
+}
+
+function showPreview(name) {
+  closePreview()
+  const text = knownFiles.get(name)
+  if (text === undefined) return
+  const overlay = document.createElement('div')
+  overlay.id = 'defuddle-preview'
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:rgba(12,18,30,.45);display:flex;align-items:center;justify-content:center;padding:32px'
+  overlay.onclick = event => { if (event.target === overlay) closePreview() }
+  const panel = document.createElement('div')
+  panel.style.cssText = 'width:min(860px,92vw);max-height:86vh;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#172033);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.3);overflow:hidden'
+  const header = document.createElement('div')
+  header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l2,#dfe3eb)'
+  const title = document.createElement('div')
+  title.textContent = name
+  title.style.cssText = 'font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'
+  const close = document.createElement('button')
+  close.textContent = '关闭'
+  close.style.cssText = 'padding:4px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);background:transparent;color:inherit;cursor:pointer;flex:none'
+  close.onclick = closePreview
+  header.append(title, close)
+  const body = document.createElement('pre')
+  body.textContent = text
+  body.style.cssText = 'margin:0;padding:16px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;flex:1'
+  panel.append(header, body)
+  overlay.append(panel)
+  document.body.append(overlay)
+  document.addEventListener('keydown', onPreviewKey)
+}
+
 async function attachFile(path) {
   const composer = activeComposer()
   if (composer === undefined) return false
@@ -92,6 +132,7 @@ async function attachFile(path) {
   if (!response.ok) return false
   const blob = await response.blob()
   const fileName = String(path).split(/[\\/]/u).pop() || 'clip.md'
+  knownFiles.set(fileName, await blob.text())
   const file = new File([blob], fileName, { type: 'text/markdown' })
   const data = new DataTransfer()
   data.items.add(file)
@@ -110,6 +151,15 @@ async function saveUrl(url, button) {
   if (!response.ok || payload?.ok !== true) throw new Error(payload?.error || `HTTP ${response.status}`)
   const attached = payload?.file?.path ? await attachFile(payload.file.path) : false
   button.textContent = attached ? '已添加附件' : '已保存到网页抓取'
+  if (attached) {
+    const view = document.createElement('button')
+    view.textContent = '查看'
+    view.style.cssText = 'padding:5px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);background:transparent;color:inherit;cursor:pointer'
+    view.onclick = () => showPreview(String(payload.file.path).split(/[\\/]/u).pop() || 'clip.md')
+    button.after(view)
+    setTimeout(() => toastOf().remove(), 8_000)
+    return
+  }
   setTimeout(() => toastOf().remove(), 1_800)
 }
 
@@ -197,6 +247,22 @@ export function apply(ctx) {
 
   timer = window.setInterval(() => { void check() }, POLL_MS)
 
+  const onDocumentClick = (event) => {
+    const target = event.target
+    if (!(target instanceof Element) || target.closest('button') !== null) return
+    const text = (target.textContent ?? '').trim()
+    if (text.length === 0 || text.length > 300) return
+    for (const [name] of knownFiles) {
+      if (text.includes(name)) {
+        event.preventDefault()
+        event.stopPropagation()
+        showPreview(name)
+        return
+      }
+    }
+  }
+  document.addEventListener('click', onDocumentClick, true)
+
   if (typeof ctx?.slots?.inject === 'function') {
     ctx.slots.inject('settings.section', () => ctx.slots.register({
       name: 'settings.section',
@@ -208,7 +274,9 @@ export function apply(ctx) {
 
   const dispose = () => {
     window.clearInterval(timer)
+    document.removeEventListener('click', onDocumentClick, true)
     document.getElementById('defuddle-clip-toast')?.remove()
+    closePreview()
   }
   if (typeof ctx?.effect === 'function') ctx.effect(() => dispose)
   else if (typeof ctx?.on === 'function') ctx.on('dispose', dispose)

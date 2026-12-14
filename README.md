@@ -44,7 +44,7 @@ dsh plugin --profile web add dsh-defuddle
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.9` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.9）。
+`dsh-defuddle@0.1.10` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.10）。
 
 ```powershell
 dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -136,6 +136,7 @@ HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html�
 插件带一个浏览器半片：当你处在会话中（输入框可见）且窗口在前台时，每 4 秒检查一次系统剪贴板；发现**新的** `http(s)` 链接会在右下角弹出确认卡片：
 
 - **抓取并添加附件** → 调本机 `/defuddle-api/save` 直接抓取（不经 Agent），然后把生成的 Markdown 以文件粘贴的方式放进输入框，作为会话附件；
+- **查看** → 确认卡片上的“查看”按钮，或直接点击输入框里的附件卡片，会弹出 Markdown 预览；
 - **忽略** → 关闭卡片，不重复提示同一个链接。
 
 实现细节：
