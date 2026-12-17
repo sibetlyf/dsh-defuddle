@@ -1,4 +1,4 @@
-﻿# dsh-defuddle
+# dsh-defuddle
 
 把网页链接变成**结构化数据 + 干净 Markdown**，存成文件，并自动登记到 [dsh-knowledge](https://github.com/sibetlyf/dsh-knowledge) 成为可检索的知识文档。
 
