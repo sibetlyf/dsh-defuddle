@@ -74,7 +74,7 @@ async function readCapped(response, maxBytes) {
   if (Number.isFinite(declared) && declared > maxBytes) {
     await response.body?.cancel().catch(() => {
     });
-    throw new PageFetchError(`\u9875\u9762\u6709 ${declared} \u5B57\u8282\uFF0C\u8D85\u8FC7\u4E0A\u9650 ${maxBytes}`, { code: "TOO_LARGE", status: response.status });
+    throw new PageFetchError(`\u9875\u9762\u6709 ${declared} \u5B57\u8282\uFF0C\u8D85\u8FC7\u4E0A\u9650 ${maxBytes} \u5B57\u8282\uFF08\u53EF\u5728\u63D2\u4EF6\u914D\u7F6E\u91CC\u628A maxHtmlBytes \u8C03\u5927\uFF0C\u6700\u5927 40000000\uFF09`, { code: "TOO_LARGE", status: response.status });
   }
   if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
@@ -88,7 +88,7 @@ async function readCapped(response, maxBytes) {
       if (total > maxBytes) {
         await reader.cancel().catch(() => {
         });
-        throw new PageFetchError(`\u9875\u9762\u8D85\u8FC7 ${maxBytes} \u5B57\u8282\uFF0C\u5DF2\u505C\u6B62\u8BFB\u53D6`, { code: "TOO_LARGE", status: response.status });
+        throw new PageFetchError(`\u9875\u9762\u8D85\u8FC7 ${maxBytes} \u5B57\u8282\uFF0C\u5DF2\u505C\u6B62\u8BFB\u53D6\uFF08\u53EF\u5728\u63D2\u4EF6\u914D\u7F6E\u91CC\u628A maxHtmlBytes \u8C03\u5927\uFF0C\u6700\u5927 40000000\uFF09`, { code: "TOO_LARGE", status: response.status });
       }
       chunks.push(value);
     }
@@ -105,7 +105,7 @@ async function readCapped(response, maxBytes) {
 }
 async function fetchPage(input, options = {}) {
   const timeoutMs = Math.max(1e3, Number(options.timeoutMs) || 2e4);
-  const maxBytes = Math.max(64 * 1024, Number(options.maxBytes) || 5e6);
+  const maxBytes = Math.max(64 * 1024, Number(options.maxBytes) || 2e7);
   const url = assertHttpUrl(input, options);
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
@@ -143,7 +143,7 @@ async function fetchPage(input, options = {}) {
   const { html } = decodePage(bytes, charset);
   return { html, url: url.href, finalUrl: response.url || url.href, status: response.status, contentType: mime || "text/html", charset, bytes: bytes.byteLength };
 }
-async function readLocalPage(input, { maxBytes = 5e6 } = {}) {
+async function readLocalPage(input, { maxBytes = 2e7 } = {}) {
   const raw = String(input ?? "");
   const path = /^file:/i.test(raw) ? fileURLToPath(raw) : raw;
   let bytes;
@@ -676,13 +676,13 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.11";
+var VERSION = "0.1.12";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
   outputDir: "documents/web-clips",
   requestTimeoutMs: 2e4,
-  maxHtmlBytes: 5e6,
+  maxHtmlBytes: 2e7,
   userAgent: "",
   acceptLanguage: "zh-CN,zh;q=0.9,en;q=0.8",
   allowPrivateHosts: false,

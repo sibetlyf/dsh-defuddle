@@ -1,4 +1,4 @@
-# dsh-defuddle
+﻿# dsh-defuddle
 
 把网页链接变成**结构化数据 + 干净 Markdown**，存成文件，并自动登记到 [dsh-knowledge](https://github.com/sibetlyf/dsh-knowledge) 成为可检索的知识文档。
 
@@ -44,7 +44,7 @@ dsh plugin --profile web add dsh-defuddle
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.11` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.11）。
+`dsh-defuddle@0.1.12` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.12）。
 
 ```powershell
 dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -220,7 +220,7 @@ defuddle_save
 | --- | --- | --- |
 | `outputDir` | `documents/web-clips` | 默认输出目录，相对路径按工作目录解析 |
 | `requestTimeoutMs` | `20000` | 单页抓取超时 |
-| `maxHtmlBytes` | `5000000` | 响应体上限，超了停止读取 |
+| `maxHtmlBytes` | `20000000` | 响应体上限（字节），默认 20 MB，可调至 40000000 |
 | `userAgent` | 内置 Chrome UA | 覆盖抓取 UA |
 | `acceptLanguage` | `zh-CN,zh;q=0.9,en;q=0.8` | Accept-Language |
 | `allowPrivateHosts` | `false` | 允许抓 localhost / 内网地址（测试用，默认拒绝） |

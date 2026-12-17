@@ -11,7 +11,7 @@ import { VERSION } from './version.js'
 export const DEFAULT_CONFIG = {
   outputDir: 'documents/web-clips',
   requestTimeoutMs: 20_000,
-  maxHtmlBytes: 5_000_000,
+  maxHtmlBytes: 20_000_000,
   userAgent: '',
   acceptLanguage: 'zh-CN,zh;q=0.9,en;q=0.8',
   allowPrivateHosts: false,

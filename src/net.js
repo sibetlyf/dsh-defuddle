@@ -92,7 +92,7 @@ async function readCapped(response, maxBytes) {
   const declared = Number(response.headers.get('content-length'))
   if (Number.isFinite(declared) && declared > maxBytes) {
     await response.body?.cancel().catch(() => {})
-    throw new PageFetchError(`页面有 ${declared} 字节，超过上限 ${maxBytes}`, { code: 'TOO_LARGE', status: response.status })
+    throw new PageFetchError(`页面有 ${declared} 字节，超过上限 ${maxBytes} 字节（可在插件配置里把 maxHtmlBytes 调大，最大 40000000）`, { code: 'TOO_LARGE', status: response.status })
   }
   if (!response.body) return new Uint8Array()
   const reader = response.body.getReader()
@@ -105,7 +105,7 @@ async function readCapped(response, maxBytes) {
       total += value.byteLength
       if (total > maxBytes) {
         await reader.cancel().catch(() => {})
-        throw new PageFetchError(`页面超过 ${maxBytes} 字节，已停止读取`, { code: 'TOO_LARGE', status: response.status })
+        throw new PageFetchError(`页面超过 ${maxBytes} 字节，已停止读取（可在插件配置里把 maxHtmlBytes 调大，最大 40000000）`, { code: 'TOO_LARGE', status: response.status })
       }
       chunks.push(value)
     }
@@ -129,7 +129,7 @@ async function readCapped(response, maxBytes) {
  */
 export async function fetchPage(input, options = {}) {
   const timeoutMs = Math.max(1_000, Number(options.timeoutMs) || 20_000)
-  const maxBytes = Math.max(64 * 1024, Number(options.maxBytes) || 5_000_000)
+  const maxBytes = Math.max(64 * 1024, Number(options.maxBytes) || 20_000_000)
   const url = assertHttpUrl(input, options)
   const timeout = AbortSignal.timeout(timeoutMs)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
@@ -172,7 +172,7 @@ export async function fetchPage(input, options = {}) {
 }
 
 /** 读本地 HTML 文件（离线调试、自建页面、测试）。 */
-export async function readLocalPage(input, { maxBytes = 5_000_000 } = {}) {
+export async function readLocalPage(input, { maxBytes = 20_000_000 } = {}) {
   const raw = String(input ?? '')
   const path = /^file:/i.test(raw) ? fileURLToPath(raw) : raw
   let bytes
