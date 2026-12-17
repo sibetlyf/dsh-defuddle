@@ -63,6 +63,11 @@ function visible(tools, name, agent) {
   }
 }
 
+/** 新版 dsh-knowledge 只向模型暴露 kb_search / kb_read，并在回合结束后自动归档保存的文件。 */
+function minimalKnowledgeVisible(tools, agent) {
+  return Boolean(visible(tools, 'kb_search', agent) || visible(tools, 'kb_read', agent))
+}
+
 /** 统一发起一次嵌套工具调用，返回 { ok, value, reason, unknown }。 */
 async function invoke(tools, exec, name, args, timeoutMs) {
   try {
@@ -102,7 +107,7 @@ function decode(value) {
  * @param {string} [options.knowledgeBaseId]
  * @param {string} [options.knowledgeBaseName]
  * @param {number} [options.timeoutMs]
- * @returns {Promise<{status: 'linked'|'unavailable'|'unsupported'|'failed', entryId?: string, knowledgeBase?: string, title?: string, reason?: string, message?: string}>}
+ * @returns {Promise<{status: 'linked'|'auto'|'unavailable'|'unsupported'|'failed', entryId?: string, knowledgeBase?: string, title?: string, reason?: string, message?: string}>}
  */
 export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, knowledgeBaseName, timeoutMs = 20_000 }) {
   if (!tools) return { status: 'unavailable', reason: '当前宿主没有可调用的 tools 服务，知识库未联动' }
@@ -120,6 +125,11 @@ export async function linkToKnowledge({ tools, exec, filePath, title, knowledgeB
 
   // 新版宿主：ToolRuntime.execute(单次调用)。先按可见性排顺序，看不到就都试一次。
   if (typeof tools.execute === 'function' && typeof tools.get === 'function') {
+    // 新版 dsh-knowledge：知识库对主会话只读（kb_search / kb_read），保存的文件由资料库在轮末自动归档。
+    // 不再尝试调用已经下线的 knowledge / knowledge_doc_link，避免出现 “Tool batch execution failed”。
+    if (minimalKnowledgeVisible(tools, exec.agent)) {
+      return { status: 'auto', reason: 'dsh-knowledge 新版会在本轮结束后自动归档保存的文件（只读模式 kb_search / kb_read）' }
+    }
     const modes = []
     if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push('entry')
     if (visible(tools, LINK_TOOL, exec.agent)) modes.push('direct')
@@ -208,6 +218,9 @@ export async function archiveToKnowledge({ tools, exec, filePath, title, knowled
     ...(knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}),
   }
   if (typeof tools.execute === 'function' && typeof tools.get === 'function') {
+    if (minimalKnowledgeVisible(tools, exec.agent)) {
+      return { status: 'auto', reason: 'HTML 原文将随保存的文件由资料库在本轮结束后自动归档' }
+    }
     const modes = []
     if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push('entry')
     if (visible(tools, ARCHIVE_TOOL, exec.agent)) modes.push('direct')

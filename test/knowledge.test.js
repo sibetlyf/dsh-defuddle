@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeExec, fakeTools } from './helpers.js'
-import { linkToKnowledge, parseLinkReceipt, toolsServiceOf } from '../src/knowledge.js'
+import { archiveToKnowledge, linkToKnowledge, parseLinkReceipt, toolsServiceOf } from '../src/knowledge.js'
 
 const FILE = '/tmp/clip.md'
 
@@ -107,4 +107,20 @@ test('parseLinkReceipt 解析刷新与新建两种回执', () => {
   const refreshed = parseLinkReceipt('已刷新外链文档：旧标题\nentryId：e2\n知识库：kb')
   assert.equal(refreshed.refreshed, true)
   assert.equal(refreshed.title, '旧标题')
+})
+
+test('新版极简知识库：检测到 kb_search/kb_read 时直接交给轮末自动归档，不调用旧登记工具', async () => {
+  const tools = fakeTools({ tools: { kb_search: {}, kb_read: {} } })
+  const result = await linkToKnowledge({ tools, exec: fakeExec(), filePath: FILE, title: '新版' })
+  assert.equal(result.status, 'auto')
+  assert.match(result.reason, /自动归档/)
+  assert.equal(tools.calls.length, 0)
+})
+
+test('新版极简知识库：HTML 原文同样交给轮末自动归档', async () => {
+  const tools = fakeTools({ tools: { kb_search: {}, kb_read: {} } })
+  const result = await archiveToKnowledge({ tools, exec: fakeExec(), filePath: '/tmp/clip.html', title: '原文' })
+  assert.equal(result.status, 'auto')
+  assert.match(result.reason, /自动归档/)
+  assert.equal(tools.calls.length, 0)
 })

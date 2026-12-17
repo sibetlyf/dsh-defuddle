@@ -525,6 +525,9 @@ function visible(tools, name2, agent) {
     return void 0;
   }
 }
+function minimalKnowledgeVisible(tools, agent) {
+  return Boolean(visible(tools, "kb_search", agent) || visible(tools, "kb_read", agent));
+}
 async function invoke(tools, exec, name2, args, timeoutMs) {
   try {
     const result = await tools.execute({
@@ -560,6 +563,9 @@ async function linkToKnowledge({ tools, exec, filePath, title, knowledgeBaseId, 
     ...knowledgeBaseId && String(knowledgeBaseId).trim() ? { knowledgeBaseId: String(knowledgeBaseId).trim() } : knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}
   };
   if (typeof tools.execute === "function" && typeof tools.get === "function") {
+    if (minimalKnowledgeVisible(tools, exec.agent)) {
+      return { status: "auto", reason: "dsh-knowledge \u65B0\u7248\u4F1A\u5728\u672C\u8F6E\u7ED3\u675F\u540E\u81EA\u52A8\u5F52\u6863\u4FDD\u5B58\u7684\u6587\u4EF6\uFF08\u53EA\u8BFB\u6A21\u5F0F kb_search / kb_read\uFF09" };
+    }
     const modes = [];
     if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push("entry");
     if (visible(tools, LINK_TOOL, exec.agent)) modes.push("direct");
@@ -635,6 +641,9 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
     ...knowledgeBaseName && String(knowledgeBaseName).trim() ? { knowledgeBaseName: String(knowledgeBaseName).trim().slice(0, 100) } : {}
   };
   if (typeof tools.execute === "function" && typeof tools.get === "function") {
+    if (minimalKnowledgeVisible(tools, exec.agent)) {
+      return { status: "auto", reason: "HTML \u539F\u6587\u5C06\u968F\u4FDD\u5B58\u7684\u6587\u4EF6\u7531\u8D44\u6599\u5E93\u5728\u672C\u8F6E\u7ED3\u675F\u540E\u81EA\u52A8\u5F52\u6863" };
+    }
     const modes = [];
     if (visible(tools, ENTRY_TOOL, exec.agent)) modes.push("entry");
     if (visible(tools, ARCHIVE_TOOL, exec.agent)) modes.push("direct");
@@ -1162,6 +1171,8 @@ function knowledgeLine(knowledge) {
       return `\u77E5\u8BC6\u5E93\uFF1A\u672A\u767B\u8BB0\uFF08${knowledge.reason ?? "dsh-knowledge \u4E0D\u53EF\u7528"}\uFF09`;
     case "failed":
       return `\u77E5\u8BC6\u5E93\uFF1A\u767B\u8BB0\u5931\u8D25\uFF08${knowledge.reason ?? "\u672A\u77E5\u9519\u8BEF"}\uFF09`;
+    case "auto":
+      return `\u77E5\u8BC6\u5E93\uFF1A\u7531\u8D44\u6599\u5E93\u5728\u672C\u8F6E\u7ED3\u675F\u540E\u81EA\u52A8\u5F52\u6863\uFF08${knowledge.reason ?? "\u65E0\u9700\u624B\u52A8\u767B\u8BB0"}\uFF09`;
     default:
       return "\u77E5\u8BC6\u5E93\uFF1A\u672A\u8054\u52A8";
   }
@@ -1175,7 +1186,7 @@ function saveReceipt(result) {
   ];
   if (result.htmlFile !== void 0) {
     const html = result.knowledgeHtml;
-    const status = html?.status === "archived" ? `\u5DF2\u5165\u5E93${html.entryId ? `\uFF08entryId ${html.entryId}\uFF09` : ""}` : html?.status === "skipped" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u8DF3\u8FC7"}\uFF09` : html?.status === "unavailable" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u77E5\u8BC6\u5E93\u4E0D\u53EF\u7528"}\uFF09` : html?.status === "failed" ? `\u5165\u5E93\u5931\u8D25\uFF08${html.reason ?? "\u672A\u77E5\u9519\u8BEF"}\uFF09` : "\u4EC5\u672C\u5730";
+    const status = html?.status === "archived" ? `\u5DF2\u5165\u5E93${html.entryId ? `\uFF08entryId ${html.entryId}\uFF09` : ""}` : html?.status === "auto" ? "\u7531\u8D44\u6599\u5E93\u81EA\u52A8\u5F52\u6863" : html?.status === "skipped" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u8DF3\u8FC7"}\uFF09` : html?.status === "unavailable" ? `\u672A\u5165\u5E93\uFF08${html.reason ?? "\u77E5\u8BC6\u5E93\u4E0D\u53EF\u7528"}\uFF09` : html?.status === "failed" ? `\u5165\u5E93\u5931\u8D25\uFF08${html.reason ?? "\u672A\u77E5\u9519\u8BEF"}\uFF09` : "\u4EC5\u672C\u5730";
     lines.push(`HTML \u539F\u6587\uFF1A${result.htmlFile.displayPath ?? result.htmlFile.path}\uFF08${formatBytes(result.htmlFile.bytes)}\uFF0C${status}\uFF09`);
   }
   return lines.join("\n");
@@ -1218,10 +1229,10 @@ var EXTRACT = {
 var SAVE = {
   name: "defuddle_save",
   description: [
-    "\u628A\u7F51\u9875\u4FDD\u5B58\u6210 Markdown \u6587\u4EF6\uFF0C\u5E76\u81EA\u52A8\u901A\u8FC7 dsh-knowledge \u7684 knowledge_doc_link \u767B\u8BB0\u4E3A\u53EF\u68C0\u7D22\u7684\u5916\u94FE\u77E5\u8BC6\u6587\u6863\u3002",
+    "\u628A\u7F51\u9875\u4FDD\u5B58\u6210 Markdown \u6587\u4EF6\u3002\u5B89\u88C5 dsh-knowledge \u65F6\uFF0C\u4FDD\u5B58\u7684\u6587\u4EF6\u7531\u8D44\u6599\u5E93\u5728\u672C\u8F6E\u7ED3\u675F\u540E\u81EA\u52A8\u5F52\u6863\u3001\u89E3\u6790\u5E76\u7F16\u8BD1 Wiki\uFF08\u65B0\u7248\u53EA\u8BFB\u8D44\u6599\u5E93\u6A21\u5F0F\u4E0B\u65E0\u9700\u518D\u624B\u52A8\u767B\u8BB0\uFF1B\u65E7\u7248\u77E5\u8BC6\u5E93\u4F1A\u767B\u8BB0\u4E3A\u5916\u94FE\u77E5\u8BC6\u6587\u6863\uFF09\u3002",
     "\u7528\u6237\u8BF4\u300C\u4FDD\u5B58\u8FD9\u4E2A\u94FE\u63A5 / \u5B58\u6210 md / \u6574\u7406\u8FDB\u77E5\u8BC6\u5E93\u300D\u65F6\u7528\u5B83\uFF1B\u53EA\u8981\u8BFB\u53D6\u5185\u5BB9\u7528 defuddle_extract\u3002",
     "\u9ED8\u8BA4\u5199\u5230\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u7684 documents/web-clips\uFF1B\u540C\u4E00 URL \u518D\u6B21\u4FDD\u5B58\u4F1A\u66F4\u65B0\u539F\u6587\u4EF6\uFF0C\u4E0D\u540C URL \u540C\u540D\u4F1A\u53E6\u5B58 -2\u3002",
-    "knowledge=false \u53EF\u53EA\u5B58\u6587\u4EF6\uFF1B\u77E5\u8BC6\u5E93\u6CA1\u88C5\u6216\u540E\u7AEF\u4E0D\u652F\u6301\u65F6\u4F1A\u660E\u786E\u8BF4\u660E\uFF0C\u4E0D\u5F71\u54CD\u6587\u4EF6\u4FDD\u5B58\u3002"
+    "knowledge=false \u53EF\u8DF3\u8FC7\u672C\u63D2\u4EF6\u7684\u65E7\u7248\u767B\u8BB0\uFF1B\u65B0\u7248\u8D44\u6599\u5E93\u4ECD\u6309\u8F6E\u672B\u81EA\u52A8\u5F52\u6863\u89C4\u5219\u5904\u7406\u4FDD\u5B58\u7684\u6587\u4EF6\u3002"
   ].join(" "),
   parameters: {
     type: "object",

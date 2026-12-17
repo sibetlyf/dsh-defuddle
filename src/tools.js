@@ -47,6 +47,8 @@ function knowledgeLine(knowledge) {
       return `知识库：未登记（${knowledge.reason ?? 'dsh-knowledge 不可用'}）`
     case 'failed':
       return `知识库：登记失败（${knowledge.reason ?? '未知错误'}）`
+    case 'auto':
+      return `知识库：由资料库在本轮结束后自动归档（${knowledge.reason ?? '无需手动登记'}）`
     default:
       return '知识库：未联动'
   }
@@ -64,6 +66,8 @@ export function saveReceipt(result) {
     const html = result.knowledgeHtml
     const status = html?.status === 'archived'
       ? `已入库${html.entryId ? `（entryId ${html.entryId}）` : ''}`
+      : html?.status === 'auto'
+        ? '由资料库自动归档'
       : html?.status === 'skipped'
         ? `未入库（${html.reason ?? '跳过'}）`
         : html?.status === 'unavailable'
@@ -115,10 +119,10 @@ const EXTRACT = {
 const SAVE = {
   name: 'defuddle_save',
   description: [
-    '把网页保存成 Markdown 文件，并自动通过 dsh-knowledge 的 knowledge_doc_link 登记为可检索的外链知识文档。',
+    '把网页保存成 Markdown 文件。安装 dsh-knowledge 时，保存的文件由资料库在本轮结束后自动归档、解析并编译 Wiki（新版只读资料库模式下无需再手动登记；旧版知识库会登记为外链知识文档）。',
     '用户说「保存这个链接 / 存成 md / 整理进知识库」时用它；只要读取内容用 defuddle_extract。',
     '默认写到会话工作目录的 documents/web-clips；同一 URL 再次保存会更新原文件，不同 URL 同名会另存 -2。',
-    'knowledge=false 可只存文件；知识库没装或后端不支持时会明确说明，不影响文件保存。',
+    'knowledge=false 可跳过本插件的旧版登记；新版资料库仍按轮末自动归档规则处理保存的文件。',
   ].join(' '),
   parameters: {
     type: 'object',
