@@ -676,7 +676,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.12";
+var VERSION = "0.1.13";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -913,7 +913,7 @@ import { homedir } from "node:os";
 import { dirname as dirname2, join as join2 } from "node:path";
 var HOME = process.env.DSH_HOME ?? join2(homedir(), ".dsh");
 var FILE = join2(HOME, "defuddle", "settings.json");
-var DEFAULTS = { clipboardWatch: true };
+var DEFAULTS = { clipboardWatch: false };
 async function readSettings() {
   try {
     const parsed = JSON.parse(await readFile3(FILE, "utf8"));

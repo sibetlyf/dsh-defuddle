@@ -171,7 +171,7 @@ async function saveUrl(url) {
 }
 
 function SettingsSection() {
-  const [enabled, setEnabled] = React.useState(true)
+  const [enabled, setEnabled] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   React.useEffect(() => {
     let live = true
@@ -221,11 +221,10 @@ export function apply(ctx) {
   if (typeof window === 'undefined') return
   let lastClipboard = ''
   let lastPrompted = ''
-  let enabled = true
   let timer
 
   const check = async () => {
-    if (!enabled || document.hidden || !document.hasFocus() || activeComposer() === undefined) return
+    if (document.hidden || !document.hasFocus() || activeComposer() === undefined) return
     let payload
     try {
       const response = await fetch('/defuddle-api/clipboard', { cache: 'no-store' })
@@ -234,7 +233,7 @@ export function apply(ctx) {
     } catch {
       return
     }
-    if (payload?.enabled === false) { enabled = false; return }
+    if (payload?.enabled === false) return
     const text = typeof payload?.text === 'string' ? payload.text : ''
     if (!text.trim() || text === lastClipboard) return
     lastClipboard = text

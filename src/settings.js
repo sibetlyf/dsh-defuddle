@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const FILE = join(HOME, 'defuddle', 'settings.json')
 
-export const DEFAULTS = { clipboardWatch: true }
+export const DEFAULTS = { clipboardWatch: false }
 
 export async function readSettings() {
   try {

@@ -44,7 +44,7 @@ dsh plugin --profile web add dsh-defuddle
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.12` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.12）。
+`dsh-defuddle@0.1.13` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.13）。
 
 ```powershell
 dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -133,7 +133,7 @@ HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html�
 
 ## 剪贴板监听（会话内）
 
-插件带一个浏览器半片：当你处在会话中（输入框可见）且窗口在前台时，每 4 秒检查一次系统剪贴板；发现**新的** `http(s)` 链接会在右下角弹出确认卡片：
+插件带一个浏览器半片：**自动检测链接默认关闭**，需要先在 设置 → `网页剪贴板` 打开。打开后，当你处在会话中（输入框可见）且窗口在前台时，每 4 秒检查一次系统剪贴板；发现**新的** `http(s)` 链接会在右下角弹出确认卡片：
 
 - **抓取并添加附件** → 点下后**卡片立即关闭**，抓取在后台跑；完成后把生成的 Markdown 以文件粘贴的方式放进输入框，并弹一条“抓取完成，已添加为附件”的提示（可点“查看”）；
 - **查看** → 完成提示上的“查看”按钮，或直接点击输入框里的附件卡片，会弹出 Markdown 预览；
@@ -145,7 +145,7 @@ HTML 原文：documents/web-clips/把网页变成 Markdown 的三种取舍.html�
 - 只在窗口聚焦、且页面上存在可见的 `contenteditable` 输入框时检测；
 - 同一链接只提示一次；卡片可关闭，不阻塞对话；
 - 点“忽略”后，该 URL 记入 `localStorage`（`defuddle:dismissedUrls`），**刷新页面或再次复制同一链接都不会再弹**；
-- **开关**：设置 → `网页剪贴板` → “剪贴板链接检测”，即时读写 `/defuddle-api/settings`（存于 `~/.dsh/defuddle/settings.json`），关闭后不再轮询剪贴板，无需重启。
+- **开关**：设置 → `网页剪贴板` → “剪贴板链接检测”，**默认关闭**，打开后即时生效（无需刷新/重启）；状态存于 `~/.dsh/defuddle/settings.json`。
 
 > 附件依赖输入框对文件粘贴的处理；如果某个版本不接受程序化粘贴，文件仍会保存到 `网页抓取/`，卡片会显示已保存状态。
 
