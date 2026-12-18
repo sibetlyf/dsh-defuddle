@@ -685,7 +685,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.2.0";
+var VERSION = "0.2.1";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {

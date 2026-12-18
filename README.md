@@ -44,7 +44,7 @@ dsh plugin --profile web add @cmjt/dsh-defuddle
 
 ### 内部 registry（moma）
 
-`@cmjt/dsh-defuddle@0.2.0` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.2.0）。
+`@cmjt/dsh-defuddle@0.2.1` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.2.1）。
 
 ```powershell
 dsh plugin --profile web add @cmjt/dsh-defuddle --registry=http://36.138.53.195:4873/
