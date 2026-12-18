@@ -1,10 +1,17 @@
 # dsh-defuddle：网页 → 结构化数据 + Markdown，可选联动 dsh-knowledge
+# 下面列出的是默认值；在 profile 的 cordis.patch.yml 里用 `- id: defuddle` 覆盖 config。
 - insert:
     - id: defuddle
       name: 'dsh-defuddle'
-      # 默认值见 src/runtime.js 的 DEFAULT_CONFIG；需要改的话在 profile 的
-      # cordis.patch.yml 里用 - id: defuddle 覆盖 config，例如：
-      # config:
-      #   outputDir: documents/web-clips
-      #   knowledgeLink: true
-      #   knowledgeBaseId: default
+      config:
+        outputDir: documents/web-clips
+        knowledgeLink: true
+        knowledgeBaseName: ''
+        saveHtml: false
+        maxHtmlBytes: 20000000
+        allowPrivateHosts: false
+        allowLocalFiles: true
+# 说明：
+# - 剪贴板自动检测默认关闭，在 设置 → 网页剪贴板 里打开（状态在 ~/.dsh/defuddle/settings.json，不是插件 config）
+# - saveHtml 默认 false；显式传 true 才会额外保存原始 HTML 并归档
+# - maxHtmlBytes 默认 20MB，最大可设 40000000

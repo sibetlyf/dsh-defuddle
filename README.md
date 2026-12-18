@@ -44,7 +44,7 @@ dsh plugin --profile web add dsh-defuddle
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.13` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.13）。
+`dsh-defuddle@0.1.14` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.14）。
 
 ```powershell
 dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -212,9 +212,13 @@ defuddle_save
   config:
     outputDir: documents/web-clips
     knowledgeLink: true
-    knowledgeBaseId: ""
+    knowledgeBaseName: ''
+    saveHtml: false
+    maxHtmlBytes: 20000000
     allowPrivateHosts: false
 ```
+
+插件自带的 `cordis.patch.yml` 也写入了同一组默认值，可用 `--dump-config` 核对最终合并结果。
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
