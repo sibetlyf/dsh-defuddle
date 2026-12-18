@@ -5,7 +5,7 @@ import { registerHttp } from './http-api.js'
 import { registerTools } from './tools.js'
 import { VERSION } from './version.js'
 
-export const name = 'dsh-defuddle'
+export const name = '@cmjt/dsh-defuddle'
 
 /** 工具注册依赖 tools 与 fs；knowledge 按「在就用」处理，缺了不影响主流程。 */
 export const inject = ['tools', 'fs']

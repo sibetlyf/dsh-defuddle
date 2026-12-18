@@ -13,7 +13,7 @@
 3. 得到结构化数据：标题、作者、发布时间、站点、摘要、语言、封面、favicon、词数、JSON-LD 精简信息；
 4. 生成带 YAML frontmatter 的 Markdown；
 5. 保存到工作目录（默认 `documents/web-clips/`）；
-6. 调 `dsh-knowledge` 的 `knowledge_doc_link`，把这份 Markdown 登记成外链知识文档，之后能被知识库搜索/召回。
+6. 调 `@cmjt/dsh-knowledge` 的 `knowledge_doc_link`，把这份 Markdown 登记成外链知识文档，之后能被知识库搜索/召回。
 
 同一 URL 再次保存会更新原文件，并在知识库里刷新同一个文档，不会堆副本。
 
@@ -37,17 +37,17 @@ dsh plugin --profile web add link:G:/dsh-test/dsh-defuddle
 ### 发布到 npm 之后
 
 ```powershell
-dsh plugin --profile web add dsh-defuddle
+dsh plugin --profile web add @cmjt/dsh-defuddle
 ```
 
-再把 `"dsh-defuddle"` 加进 profile 的 `dsh.profile.bundles`。
+再把 `"@cmjt/dsh-defuddle"` 加进 profile 的 `dsh.profile.bundles`。
 
 ### 内部 registry（moma）
 
-`dsh-defuddle@0.1.14` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.1.14）。
+`@cmjt/dsh-defuddle@0.2.0` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.2.0）。
 
 ```powershell
-dsh plugin --profile web add dsh-defuddle --registry=http://36.138.53.195:4873/
+dsh plugin --profile web add @cmjt/dsh-defuddle --registry=http://36.138.53.195:4873/
 ```
 
 如果本机 `~/.npmrc` 没有该 registry 的 token，先配置：

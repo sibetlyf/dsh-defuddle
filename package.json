@@ -1,14 +1,14 @@
 {
-  "name": "dsh-defuddle",
-  "version": "0.1.14",
+  "name": "@cmjt/dsh-defuddle",
+  "version": "0.2.0",
   "description": "DeepSeek Harness plugin: URL to structured page data and clean Markdown, saved to a file and linked into dsh-knowledge.",
   "type": "module",
-  "main": "dist/host-0.1.14.js",
+  "main": "dist/host-0.2.0.js",
   "publishConfig": {
-    "registry": "http://36.138.53.195:4873/"
+    "access": "public"
   },
   "exports": {
-    ".": "./dist/host-0.1.14.js",
+    ".": "./dist/host-0.2.0.js",
     "./client": "./client/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
@@ -32,7 +32,7 @@
     "build": "node scripts/build.mjs && node scripts/build-client.mjs",
     "test": "node --test test",
     "smoke": "node scripts/smoke.mjs",
-    "release": "npm run build && npm test && npm publish --registry http://36.138.53.195:4873/ && npm view dsh-defuddle version --registry http://36.138.53.195:4873/",
+    "release": "npm run build && npm test && npm publish --registry http://36.138.53.195:4873/ && npm view @cmjt/dsh-defuddle version --registry http://36.138.53.195:4873/",
     "prepublishOnly": "npm run build && npm test"
   },
   "files": [
@@ -63,9 +63,6 @@
   "homepage": "https://github.com/sibetlyf/dsh-defuddle#readme",
   "bugs": {
     "url": "https://github.com/sibetlyf/dsh-defuddle/issues"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "dependencies": {
     "defuddle": "^0.19.13",

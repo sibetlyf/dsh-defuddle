@@ -3,7 +3,7 @@
 // while the page is focused with a visible composer.
 import React from 'react'
 
-export const name = 'dsh-defuddle'
+export const name = '@cmjt/dsh-defuddle'
 export const inject = ['slots']
 
 const POLL_MS = 4_000

@@ -685,7 +685,7 @@ async function archiveToKnowledge({ tools, exec, filePath, title, knowledgeBaseN
 }
 
 // src/version.js
-var VERSION = "0.1.14";
+var VERSION = "0.2.0";
 
 // src/runtime.js
 var DEFAULT_CONFIG = {
@@ -1331,7 +1331,7 @@ function registerTools(ctx, runtime) {
 }
 
 // src/host.js
-var name = "dsh-defuddle";
+var name = "@cmjt/dsh-defuddle";
 var inject = ["tools", "fs"];
 function apply(ctx, config = {}) {
   const runtime = createRuntime(ctx, config);

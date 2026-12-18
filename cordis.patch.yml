@@ -2,7 +2,7 @@
 # 下面列出的是默认值；在 profile 的 cordis.patch.yml 里用 `- id: defuddle` 覆盖 config。
 - insert:
     - id: defuddle
-      name: 'dsh-defuddle'
+      name: '@cmjt/dsh-defuddle'
       config:
         outputDir: documents/web-clips
         knowledgeLink: true

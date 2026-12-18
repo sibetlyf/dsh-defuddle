@@ -18,7 +18,7 @@ const result = await build({
   sourcemap: false,
   logLevel: 'warning',
   banner: {
-    js: 'window.__ModuleLoader__.load({id:"dsh-defuddle",factory:(require)=>{const module={exports:{}};const exports=module.exports;',
+    js: 'window.__ModuleLoader__.load({id:"@cmjt/dsh-defuddle",factory:(require)=>{const module={exports:{}};const exports=module.exports;',
   },
   footer: {
     js: 'return module.exports}})',
