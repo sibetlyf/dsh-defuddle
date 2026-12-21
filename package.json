@@ -1,15 +1,15 @@
 {
   "name": "@cmjt/dsh-defuddle",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DeepSeek Harness plugin: URL to structured page data and clean Markdown, saved to a file and linked into dsh-knowledge.",
   "type": "module",
-  "main": "dist/host-0.2.1.js",
+  "main": "dist/host-0.2.2.js",
   "publishConfig": {
     "access": "public",
     "registry": "http://36.138.53.195:4873/"
   },
   "exports": {
-    ".": "./dist/host-0.2.1.js",
+    ".": "./dist/host-0.2.2.js",
     "./client": "./client/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
@@ -23,6 +23,9 @@
       "inject": [
         "@deepseek-ai/dsh-client-runtime"
       ]
+    },
+    "orchestrator": {
+      "module": "./orchestrator.module.yml"
     }
   },
   "engines": {
@@ -43,6 +46,7 @@
     "scripts",
     "docs",
     "cordis.patch.yml",
+    "orchestrator.module.yml",
     "README.md",
     "LICENSE"
   ],

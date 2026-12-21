@@ -44,7 +44,7 @@ dsh plugin --profile web add @cmjt/dsh-defuddle
 
 ### 内部 registry（moma）
 
-`@cmjt/dsh-defuddle@0.2.1` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.2.1）。
+`@cmjt/dsh-defuddle@0.2.2` 已发布到团队 Verdaccio：`http://36.138.53.195:4873/`（`latest` 指向 0.2.2）。
 
 ```powershell
 dsh plugin --profile web add @cmjt/dsh-defuddle --registry=http://36.138.53.195:4873/
@@ -235,6 +235,16 @@ defuddle_save
 | `knowledgeBaseId` | `""` | 默认知识库 id，空表示 default |
 | `knowledgeTimeoutMs` | `20000` | 知识库登记超时 |
 | `filenameMaxLength` | `80` | 文件名主干最大长度 |
+
+## 主控（dsh-orchestrator）能力模块
+
+包内含 `orchestrator.module.yml`，并在 `package.json` 声明：
+
+```json
+"dsh": { "orchestrator": { "module": "./orchestrator.module.yml" } }
+```
+
+启用了本插件的 profile 中，主控设置会自动列出模块 `@cmjt/dsh-defuddle`，默认给 Lead 和通用执行都配上 `defuddle_extract`、`defuddle_save` 及使用说明（可在设置里改）。工具名按精确注册名匹配；模块名必须等于包名。
 
 ## 安全边界
 
